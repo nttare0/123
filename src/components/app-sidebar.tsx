@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, Compass, Heart, House, MapPin, Search, Settings2, TvMinimal, X } from "lucide-react"
+import { ArrowUpRight, Compass, Heart, House, MapPin, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
 import { SportsToday } from "@/components/sports/sports-today"
@@ -30,6 +30,7 @@ const NAV = [
   { to: "/", label: "Home", icon: House },
   { to: "/browse", label: "Explore channels", icon: Compass },
   { to: "/favourites", label: "Favourites", icon: Heart },
+  { to: "/sports", label: "Sports", icon: Trophy },
 ]
 
 export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {

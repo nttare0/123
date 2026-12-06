@@ -10,6 +10,7 @@ import { PlayerProvider } from "@/components/player/player-context"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CatalogProvider, useCatalog } from "@/lib/catalog"
+import { isKnownAppPath } from "@/lib/routes"
 import { BrowsePage } from "@/routes/browse"
 import { FavouritesPage } from "@/routes/favourites"
 import { HomePage } from "@/routes/home"
@@ -21,7 +22,7 @@ function Shell() {
   const { status, progress, error } = useCatalog()
   const { pathname } = useLocation()
   // Invalid routes should not depend on a successful catalog download.
-  if (!["/", "/browse", "/favourites"].includes(pathname) && !/^\/watch\/[^/]+$/.test(pathname)) {
+  if (!isKnownAppPath(pathname)) {
     return <><Seo /><NotFoundPage /></>
   }
 

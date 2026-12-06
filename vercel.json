@@ -7,6 +7,10 @@
       "destination": "/browse/index.html"
     },
     {
+      "source": "/sports",
+      "destination": "/sports/index.html"
+    },
+    {
       "source": "/favourites",
       "destination": "/index.html"
     },
