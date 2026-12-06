@@ -1,33 +1,66 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 
-// Give crawlers and link previews correct Browse metadata before JavaScript runs.
+// Give crawlers and link previews correct metadata before JavaScript runs.
 const html = await readFile("dist/index.html", "utf8")
-const browse = html
-  .replace(/<title>.*?<\/title>/, "<title>Browse live TV channels | Vunta</title>")
-  .replace(/(<meta property="og:title" content=")[^"]*/, "$1Browse live TV channels | Vunta")
-  .replace(/(<link rel="canonical" href=")[^"]*/, "$1https://zepvi.vercel.app/browse")
-  .replace(/(<meta property="og:url" content=")[^"]*/, "$1https://zepvi.vercel.app/browse")
-  .replace(/(<meta name="twitter:title" content=")[^"]*/, "$1Browse live TV channels | Vunta")
-await mkdir("dist/browse", { recursive: true })
-await writeFile("dist/browse/index.html", browse)
 
-// And the Sports schedule page.
-const sports = html
-  .replace(/<title>.*?<\/title>/, "<title>Sports — live schedule | Vunta</title>")
-  .replace(/(<meta name="description" content=")[^"]*/, "$1Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB.")
-  .replace(/(<meta property="og:title" content=")[^"]*/, "$1Sports — live schedule | Vunta")
-  .replace(/(<link rel="canonical" href=")[^"]*/, "$1https://zepvi.vercel.app/sports")
-  .replace(/(<meta property="og:url" content=")[^"]*/, "$1https://zepvi.vercel.app/sports")
-  .replace(/(<meta name="twitter:title" content=")[^"]*/, "$1Sports — live schedule | Vunta")
-await mkdir("dist/sports", { recursive: true })
-await writeFile("dist/sports/index.html", sports)
+const esc = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
 
-// Full sitemap for Google Search Console: static pages plus every channel
-// watch page that the default browse listing actually shows (count > 0 and
-// at least one clean HTTPS source — the same srcStats predicate as search).
-const data = JSON.parse(await readFile("public/data/channels.json", "utf8")) as {
-  channels: { id: string; srcStats?: { count?: number; cleanHttps?: boolean } }[]
+// index.html wraps some meta attributes across lines — a [^>] class cannot
+// cross a tag's closing ">", so this stays inside the target tag.
+const meta = (key: string) => new RegExp(`(<meta[^>]*(?:name|property)="${key}"[^>]*content=")[^"]*`)
+const setMeta = (doc: string, key: string, value: string) => doc.replace(meta(key), `$1${esc(value)}`)
+
+/** Build a prerendered page shell with per-page metadata. Strings must stay in sync with src/components/seo.tsx. */
+const shell = (opts: { title: string; description: string; path: string }): string => {
+  const url = `https://zepvi.vercel.app${opts.path}`
+  let doc = html.replace(/<title>.*?<\/title>/s, `<title>${esc(opts.title)}</title>`)
+  doc = setMeta(doc, "description", opts.description)
+  doc = setMeta(doc, "og:title", opts.title)
+  doc = setMeta(doc, "og:description", opts.description)
+  doc = setMeta(doc, "twitter:title", opts.title)
+  doc = setMeta(doc, "twitter:description", opts.description)
+  doc = doc.replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
+  doc = setMeta(doc, "og:url", url)
+  return doc
 }
+
+// The Sports schedule page.
+await mkdir("dist/sports", { recursive: true })
+await writeFile(
+  "dist/sports/index.html",
+  shell({
+    title: "Sports — live schedule | Vunta",
+    description:
+      "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB.",
+    path: "/sports",
+  }),
+)
+
+// The Browse page.
+await mkdir("dist/browse", { recursive: true })
+await writeFile(
+  "dist/browse/index.html",
+  shell({
+    title: "Browse live TV channels | Vunta",
+    description: "Live TV. Less noise. Your channels, worldwide.",
+    path: "/browse",
+  }),
+)
+
+// Every channel watch page the default browse listing shows (count > 0 and
+// at least one clean HTTPS source — the same srcStats predicate as search):
+// prerendered titles/descriptions plus a sitemap, so Google Search Console
+// sees real per-page metadata on the first crawl instead of a blank SPA shell.
+const data = JSON.parse(await readFile("public/data/channels.json", "utf8")) as {
+  channels: {
+    id: string
+    name: string
+    srcStats?: { count?: number; cleanHttps?: boolean }
+  }[]
+}
+const listable = data.channels.filter((c) => c.srcStats?.count && c.srcStats.cleanHttps)
+
 const locs = [
   "https://zepvi.vercel.app/",
   "https://zepvi.vercel.app/browse",
@@ -35,16 +68,29 @@ const locs = [
   "https://zepvi.vercel.app/terms.html",
   "https://zepvi.vercel.app/privacy.html",
   "https://zepvi.vercel.app/cookies.html",
+  ...listable.map((c) => `https://zepvi.vercel.app/watch/${c.id}`),
 ]
-for (const channel of data.channels) {
-  const s = channel.srcStats
-  if (!s?.count || !s.cleanHttps) continue
-  locs.push(`https://zepvi.vercel.app/watch/${channel.id}`)
-}
 if (locs.length < 8000) throw new Error(`sitemap suspiciously small: ${locs.length} URLs`)
-const esc = (u: string) => u.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locs
   .map((l) => `<url><loc>${esc(l)}</loc></url>`)
   .join("\n")}\n</urlset>\n`
 await writeFile("dist/sitemap.xml", xml)
 console.log(`sitemap.xml: ${locs.length} URLs`)
+
+// Prerender watch pages in batches to avoid file-descriptor exhaustion.
+for (let i = 0; i < listable.length; i += 500) {
+  await Promise.all(
+    listable.slice(i, i + 500).map(async (c) => {
+      await mkdir(`dist/watch/${c.id}`, { recursive: true })
+      await writeFile(
+        `dist/watch/${c.id}/index.html`,
+        shell({
+          title: `${c.name} — Watch live | Vunta`,
+          description: `Watch ${c.name} live on Vunta. Stream availability depends on the broadcaster.`,
+          path: `/watch/${c.id}`,
+        }),
+      )
+    }),
+  )
+}
+console.log(`watch pages prerendered: ${listable.length}`)

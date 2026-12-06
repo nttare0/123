@@ -31,7 +31,7 @@ export function Seo() {
     set('meta[property="og:url"]', 'content', canonical)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.append(robots) }
-    robots.content = pathname === "/" || pathname === "/sports" || (pathname === "/browse" && !search) ? "index,follow" : "noindex,follow"
+    robots.content = pathname === "/" || pathname === "/sports" || (pathname === "/browse" && !search) || (watch && channel) ? "index,follow" : "noindex,follow"
 
     // Route-level structured data (schema.org) so search engines and
     // AI assistants understand what each page is.
