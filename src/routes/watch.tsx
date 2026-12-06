@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { ChannelLogo } from "@/components/channel/channel-logo"
 import { ChannelRow } from "@/components/channel/channel-row"
+import { PartyPanel, PartyTrigger } from "@/components/party/party-panel"
 import { usePlayer } from "@/components/player/player-context"
 import { Button } from "@/components/ui/button"
 import { useHotkeys } from "@/hooks/use-hotkeys"
@@ -153,6 +154,8 @@ export function WatchPage() {
             </p>
           </div>
 
+          <PartyTrigger />
+
           <Button
             variant={isFav ? "default" : "outline"}
             size="sm"
@@ -242,6 +245,8 @@ export function WatchPage() {
           />
         ) : null}
       </div>
+
+      <PartyPanel channelId={channel?.id ?? channelId ?? null} />
     </div>
   )
 }

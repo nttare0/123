@@ -2,6 +2,7 @@ import * as React from "react"
 import { ArrowUpRight, Compass, Heart, House, MapPin, Search, Settings2, TvMinimal, X } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
+import { SportsToday } from "@/components/sports/sports-today"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -157,6 +158,8 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             </Link>
           </div>
         ) : null}
+
+        <SportsToday />
       </SidebarContent>
 
       <SidebarFooter className="gap-3 px-4 pt-3 pb-5 group-data-[collapsible=icon]:px-2">

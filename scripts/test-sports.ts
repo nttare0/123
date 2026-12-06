@@ -1,0 +1,64 @@
+/**
+ * Sports schedule parsing tests, using the real TheSportsDB event shape
+ * (sample captured from eventsday.php — see session research notes).
+ */
+import assert from "node:assert/strict"
+
+import { dayKey, formatKickoff, parseEvent } from "../src/lib/sports"
+
+const REAL_EVENT = {
+  idEvent: "2475511",
+  strTimestamp: "2026-11-15T14:30:00",
+  strEvent: "Detroit Lions vs New England Patriots",
+  strSport: "American Football",
+  idLeague: "4391",
+  strLeague: "NFL",
+  strLeagueBadge: "https://r2.thesportsdb.com/images/media/league/badge/0z0j131793688031.png",
+  strHomeTeam: "Detroit Lions",
+  strAwayTeam: "New England Patriots",
+  intHomeScore: "35",
+  intAwayScore: "10",
+  dateEvent: "2026-11-15",
+  strTime: "14:30:00",
+  strTimeLocal: "15:30:00",
+  strThumb: "https://r2.thesportsdb.com/images/media/event/thumb/ar27vo1784759911.jpg",
+  strStatus: "FT",
+  strVideo: "https://www.youtube.com/watch?v=u9ggzabBnEo",
+}
+
+function main() {
+  // full parse of a real event
+  const e = parseEvent(REAL_EVENT)
+  assert.ok(e)
+  assert.equal(e?.id, "2475511")
+  assert.equal(e?.title, "Detroit Lions vs New England Patriots")
+  assert.equal(e?.league, "NFL")
+  assert.equal(e?.home, "Detroit Lions")
+  assert.equal(e?.away, "New England Patriots")
+  assert.equal(e?.homeScore, 35)
+  assert.equal(e?.awayScore, 10)
+  assert.equal(e?.status, "FT")
+  // strTime is UTC per TheSportsDB docs → 14:30 UTC on 2026-11-15
+  assert.equal(e?.startTs, Date.parse("2026-11-15T14:30:00Z"))
+  assert.equal(e?.video, "https://www.youtube.com/watch?v=u9ggzabBnEo")
+
+  // upcoming event: no scores yet
+  const upcoming = parseEvent({ ...REAL_EVENT, intHomeScore: null, intAwayScore: null, strStatus: "NS" })
+  assert.equal(upcoming?.homeScore, null)
+  assert.equal(upcoming?.awayScore, null)
+
+  // garbage in → null out; missing id/title rejected
+  assert.equal(parseEvent({}), null)
+  assert.equal(parseEvent({ idEvent: "1", strEvent: "" }), null)
+
+  // day key is local-calendar based
+  assert.match(dayKey(new Date(2026, 10, 5)), /^2026-11-05$/)
+
+  // kickoff formatting: always HH:MM-ish or the em dash fallback
+  assert.equal(formatKickoff(null), "—")
+  assert.match(formatKickoff(Date.parse("2026-11-15T14:30:00Z")), /\d{1,2}:\d{2}/)
+
+  console.log("test-sports: ok")
+}
+
+main()
