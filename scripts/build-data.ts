@@ -184,9 +184,10 @@ async function main() {
       sources: [],
       srcStats: {
         count: sources.length,
-        topQuality: sources[0]?.quality,
+        topQuality: sources[0]?.quality ?? undefined,
         hasHttps: sources.some((s) => s.url.startsWith("https://")),
         clean: sources.some((s) => !s.referrer && !s.userAgent),
+        cleanHttps: sources.some((s) => !s.referrer && !s.userAgent && s.url.startsWith("https://")),
       },
     }
   })

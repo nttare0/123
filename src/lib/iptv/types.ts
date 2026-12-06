@@ -142,6 +142,8 @@ export interface SourceStats {
   topQuality?: string
   hasHttps: boolean
   clean: boolean
+  /** At least one source that is both header-free and https. */
+  cleanHttps: boolean
 }
 
 export interface Catalog {
