@@ -246,7 +246,7 @@ export function WatchPage() {
         ) : null}
       </div>
 
-      <PartyPanel channelId={channel?.id ?? channelId ?? null} />
+      <PartyPanel />
     </div>
   )
 }

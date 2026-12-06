@@ -1,6 +1,6 @@
 import * as React from "react"
 import { track } from "@vercel/analytics/react"
-import { Copy, LogOut, MessageSquare, Send, Share2, UserPlus, Users } from "lucide-react"
+import { Copy, Dices, LogOut, MessageSquare, Send, Share2, Users } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -9,36 +9,36 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { makePartyCode, parseFragment, PartySession, type PartyCallbacks } from "@/lib/party"
+import {
+  isValidPartyCode,
+  makePartyCode,
+  normalizePartyCode,
+  PartyError,
+  PartySession,
+  RETRY_INTERVAL_MS,
+  shouldRetry,
+  type PartyCallbacks,
+} from "@/lib/party"
 import { cn } from "@/lib/utils"
 import { useParty } from "@/stores/party"
-
-const PENDING_KEY = "live-tv-hub:party-pending"
-
-interface ReplyPayload {
-  code: string
-  invId: string
-  signal: string
-}
 
 /**
  * Watch-party panel. Stays mounted on the watch page: the WebRTC session must
  * outlive the sheet, and playback sync keeps running while the sheet is closed.
  *
- * Signaling travels through the user's own messenger: the invite link carries
- * the host's offer in its URL fragment (fragments never reach a server) and the
- * guest's reply link carries the answer back. A reply link usually opens in a
- * different browser tab than the party, so tabs talk over BroadcastChannel —
- * same-origin, still fully serverless.
+ * The party code is the host's peer ID, so anyone opening the share link
+ * auto-connects — no join codes or manual accept step.
  */
-export function PartyPanel({ channelId }: { channelId: string | null }) {
+export function PartyPanel() {
   const party = useParty()
   const player = usePlayer()
   const navigate = useNavigate()
-  const [replyUrl, setReplyUrl] = React.useState("")
-  const [paste, setPaste] = React.useState("")
+  const [codeInput, setCodeInput] = React.useState("")
+  const [joinInput, setJoinInput] = React.useState("")
   const [chatText, setChatText] = React.useState("")
   const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState("")
+  const [retries, setRetries] = React.useState(0)
 
   /* refs so the long-lived session callbacks see fresh player/navigate */
   const playerRef = React.useRef(player)
@@ -64,152 +64,91 @@ export function PartyPanel({ channelId }: { channelId: string | null }) {
     [],
   )
 
-  /* guest join: answer the host's offer and show the reply code */
-  const joinAsGuest = React.useCallback(
-    (payload: ReplyPayload) => {
+  const joinParty = React.useCallback(
+    async (code: string) => {
       setBusy(true)
-      const session = new PartySession(payload.code, useParty.getState().displayName, false, callbacks)
-      session
-        .joinFromInvite(payload.invId, payload.signal)
-        .then(async (answer) => {
-          const url = `${window.location.origin}/watch/${encodeURIComponent(channelId ?? "")}?party=${payload.code}&i=${payload.invId}#a=${answer}`
-          setReplyUrl(url)
-          useParty.getState().startParty(session)
-        })
-        .catch(() => {
-          track("party_failed", { role: "guest" })
-          toast.error("Couldn't open that party invite — ask the host for a fresh link.")
-          sessionStorage.removeItem(PENDING_KEY)
-        })
-        .finally(() => setBusy(false))
-    },
-    [callbacks, channelId],
-  )
-
-  /* host: accept one guest reply (in this tab) */
-  const acceptHere = React.useCallback(
-    async (invId: string, signal: string) => {
-      const session = useParty.getState().session
-      if (!session || !session.self.host) return false
+      setError("")
+      const session = new PartySession(code, useParty.getState().displayName, false, callbacks)
+      useParty.getState().startParty(session)
       try {
-        await session.acceptReply(invId, signal)
-        toast.success("A guest is joining…")
-        return true
+        await session.start()
+        setRetries(0)
       } catch (err) {
-        track("party_failed", { role: "host" })
-        toast.error(err instanceof Error ? err.message : "That join code didn't work.")
-        return false
+        if (err instanceof PartyError && err.kind === "host-offline") {
+          /* not an error — the host just isn't online yet; auto-retry below */
+          setRetries(1)
+          useParty.getState().set({ status: "waiting" })
+        } else {
+          useParty.getState().endParty()
+          setError(err instanceof Error ? err.message : "Couldn't join the party.")
+        }
+      } finally {
+        setBusy(false)
       }
     },
-    [],
+    [callbacks],
   )
 
-  /* --- URL fragments (#g invite / #a reply) + cross-tab bridge ----------- */
-  const handledRef = React.useRef(false)
+  /* --- auto-join when the link carries ?party=CODE --------------------- */
+  const autoJoinedRef = React.useRef(false)
   React.useEffect(() => {
-    if (handledRef.current) return
-    handledRef.current = true
+    if (autoJoinedRef.current) return
+    const code = normalizePartyCode(new URLSearchParams(window.location.search).get("party") ?? "")
+    if (!code) return
+    autoJoinedRef.current = true
+    const current = useParty.getState().session
+    if (current?.code === code) return // already the host of this party
+    if (current) useParty.getState().endParty()
+    void joinParty(code)
+  }, [joinParty])
 
-    const bridge = new BroadcastChannel("live-tv-hub:party")
-    bridge.onmessage = (event: MessageEvent) => {
-      const data = event.data as { kind: string } & ReplyPayload
-      if (data?.kind === "reply") {
-        /* another tab received a guest's reply link — accept if we host that party */
-        const session = useParty.getState().session
-        if (session?.self.host && session.code === data.code) {
-          void acceptHere(data.invId, data.signal).then((ok) => {
-            if (ok) bridge.postMessage({ kind: "accepted", code: data.code })
-          })
-        }
-      } else if (data?.kind === "accepted") {
-        toast.success("Joined! Close this tab and go back to watching.")
-      }
-    }
-
-    const frag = parseFragment(window.location.hash)
-    const params = new URLSearchParams(window.location.search)
-    const code = params.get("party") ?? ""
-    const invId = params.get("i") ?? frag?.inviteId ?? ""
-
-    if (frag?.kind === "g" && code) {
-      /* guest: fresh invite — remember it (resume after refresh) and join */
-      const payload: ReplyPayload = { code, invId, signal: frag.signal }
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify(payload))
-      history.replaceState(null, "", window.location.pathname + window.location.search)
-      joinAsGuest(payload)
-    } else if (frag?.kind === "a" && code) {
-      /* reply link: usually in a fresh tab — hand it to the party's tab */
-      const payload: ReplyPayload = { code, invId, signal: frag.signal }
-      history.replaceState(null, "", window.location.pathname + window.location.search)
-      const session = useParty.getState().session
-      if (session?.self.host && session.code === code) {
-        void acceptHere(payload.invId, payload.signal)
-      } else {
-        bridge.postMessage({ kind: "reply", ...payload })
-        toast.info("Waiting for your party tab to accept… keep it open.")
-      }
-    } else if (!useParty.getState().session) {
-      /* refresh mid-join: resume from the remembered invite */
-      try {
-        const stored = sessionStorage.getItem(PENDING_KEY)
-        if (stored) joinAsGuest(JSON.parse(stored) as ReplyPayload)
-      } catch {
-        /* ignore */
-      }
-    }
-
-    return () => bridge.close()
-  }, [acceptHere, joinAsGuest])
-
-  /* --- host: broadcast playback state --------------------------------- */
+  /* --- guest auto-retry while the host isn't reachable ----------------- */
   React.useEffect(() => {
     const session = useParty.getState().session
-    if (!session || !session.self.host) return
+    if (!session || session.isHost || busy) return
+    if (party.status !== "waiting" || retries <= 0 || !shouldRetry(retries)) return
+    const timer = window.setTimeout(() => {
+      setRetries((r) => r + 1)
+      session.retry().catch((err) => {
+        if (err instanceof PartyError && err.kind === "host-offline") return
+        useParty.getState().endParty()
+        setError(err instanceof Error ? err.message : "Couldn't join the party.")
+      })
+    }, RETRY_INTERVAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [party.status, retries, busy])
+
+  /* --- host: broadcast playback state (and re-send when someone joins)  */
+  React.useEffect(() => {
+    const session = useParty.getState().session
+    if (!session || !session.isHost) return
     session.sendPlayback(player.status === "playing", player.channel?.id ?? null)
-  }, [player.status, player.channel?.id])
+  }, [player.status, player.channel?.id, party.members.length])
 
   const connected = party.status === "connected"
-  const isHost = party.session?.self.host ?? false
+  const isHost = party.session?.isHost ?? false
 
   const startParty = () => {
-    const session = new PartySession(makePartyCode(), party.displayName, true, callbacks)
+    const code = normalizePartyCode(codeInput) || makePartyCode()
+    if (!isValidPartyCode(code)) {
+      setError(`Codes are ${3}–24 characters: letters, numbers, - or _.`)
+      return
+    }
+    setBusy(true)
+    setError("")
+    const session = new PartySession(code, party.displayName, true, callbacks)
     useParty.getState().startParty(session)
-    track("party_started", {})
-  }
-
-  const generateInvite = async () => {
-    const session = useParty.getState().session
-    if (!session || !channelId) return
-    setBusy(true)
-    try {
-      const { url } = await session.createInvite(channelId)
-      useParty.getState().set({ inviteUrl: url })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const acceptPaste = async () => {
-    setBusy(true)
-    try {
-      let invId = ""
-      let signal = ""
-      const trimmed = paste.trim()
-      try {
-        const asUrl = new URL(trimmed)
-        invId = asUrl.searchParams.get("i") ?? ""
-        const frag = parseFragment(asUrl.hash)
-        if (frag?.kind === "a") signal = frag.signal
-      } catch {
-        const [id, ...rest] = trimmed.split(".")
-        invId = id.replace(/^#?a=/, "")
-        signal = rest.join(".")
-      }
-      if (!signal) throw new Error("That doesn't look like a join code.")
-      if (await acceptHere(invId, signal)) setPaste("")
-    } finally {
-      setBusy(false)
-    }
+    session
+      .start()
+      .catch((err: unknown) => {
+        useParty.getState().endParty()
+        if (err instanceof PartyError && err.kind === "code-taken") {
+          setError(err.message)
+        } else {
+          setError(err instanceof Error ? err.message : "Couldn't start the party.")
+        }
+      })
+      .finally(() => setBusy(false))
   }
 
   const sendChat = () => {
@@ -225,8 +164,8 @@ export function PartyPanel({ channelId }: { channelId: string | null }) {
 
   const leave = () => {
     useParty.getState().endParty()
-    setReplyUrl("")
-    sessionStorage.removeItem(PENDING_KEY)
+    setError("")
+    setRetries(0)
     useParty.getState().set({ open: false })
   }
 
@@ -242,6 +181,10 @@ export function PartyPanel({ channelId }: { channelId: string | null }) {
       await copy(text, "Link")
     }
   }
+
+  const shareUrl = party.session
+    ? `${window.location.origin}${window.location.pathname}?party=${party.session.code}`
+    : ""
 
   return (
     <Sheet open={party.open} onOpenChange={party.setOpen}>
@@ -261,13 +204,13 @@ export function PartyPanel({ channelId }: { channelId: string | null }) {
             ) : null}
           </SheetTitle>
           <SheetDescription className="text-xs">
-            Watch together over a direct browser-to-browser link. Party info stays in each person's
-            browser — nothing is stored on our servers.
+            Share the link and anyone who opens it joins automatically. Chat and playback go
+            directly between browsers — party info is never stored on our servers.
           </SheetDescription>
         </SheetHeader>
 
         {!party.session ? (
-          <div className="flex flex-1 flex-col gap-4 px-5 py-5">
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Your name</span>
               <Input
@@ -277,72 +220,93 @@ export function PartyPanel({ channelId }: { channelId: string | null }) {
                 maxLength={24}
               />
             </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                Party code — pick one you like
+              </span>
+              <div className="flex gap-1.5">
+                <Input
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(normalizePartyCode(e.target.value))}
+                  placeholder="e.g. family-night"
+                  maxLength={24}
+                  className="font-mono"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0"
+                  onClick={() => setCodeInput(makePartyCode())}
+                  aria-label="Suggest a random code"
+                  title="Suggest a random code"
+                >
+                  <Dices className="size-4" />
+                </Button>
+              </div>
+              <span className="mt-1 block text-[0.6875rem] text-muted-foreground">
+                Letters, numbers, - or _. Keep it secret — anyone with the code joins.
+              </span>
+            </label>
+            {error ? <p className="text-xs text-destructive">{error}</p> : null}
             <Button onClick={startParty} disabled={busy} className="justify-start">
-              <Users className="size-4" /> Start a party on this channel
+              <Users className="size-4" /> Start the party
             </Button>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Press <strong>Invite someone</strong> and send each person their own link. When they
-              open it they send back a one-tap join code — click it (or paste it here) to let them
-              in. Chat and playback stay in sync for everyone.
-            </p>
+            <div className="border-t border-border/60 pt-4">
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Got a code instead?</p>
+              <div className="flex gap-1.5">
+                <Input
+                  value={joinInput}
+                  onChange={(e) => setJoinInput(normalizePartyCode(e.target.value))}
+                  placeholder="Enter the code"
+                  maxLength={24}
+                  className="h-8 font-mono text-xs"
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || !isValidPartyCode(joinInput)}
+                  onClick={() => void joinParty(joinInput)}
+                >
+                  Join
+                </Button>
+              </div>
+            </div>
           </div>
         ) : (
           <>
             {isHost ? (
-              <div className="space-y-2.5 border-b border-border/60 px-5 py-4">
-                <Button variant="outline" size="sm" onClick={generateInvite} disabled={busy || !channelId}>
-                  <UserPlus className="size-3.5" /> Invite someone
+              <div className="space-y-1.5 border-b border-border/60 px-5 py-4">
+                <p className="text-[0.6875rem] leading-relaxed text-muted-foreground">
+                  Send this link — anyone who opens it joins automatically:
+                </p>
+                <div className="flex gap-1.5">
+                  <Input readOnly value={shareUrl} className="h-8 font-mono text-[0.625rem]" />
+                  <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => copy(shareUrl, "Invite link")} aria-label="Copy invite link">
+                    <Copy className="size-3.5" />
+                  </Button>
+                  <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => share(shareUrl)} aria-label="Share invite link">
+                    <Share2 className="size-3.5" />
+                  </Button>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`https://wa.me/?text=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer noopener">
+                    Share on WhatsApp
+                  </a>
                 </Button>
-                {party.inviteUrl ? (
-                  <div className="space-y-1.5">
-                    <p className="text-[0.6875rem] leading-relaxed text-muted-foreground">
-                      Send this to one person (make a new invite for each):
-                    </p>
-                    <div className="flex gap-1.5">
-                      <Input readOnly value={party.inviteUrl} className="h-8 font-mono text-[0.625rem]" />
-                      <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => copy(party.inviteUrl, "Invite")} aria-label="Copy invite">
-                        <Copy className="size-3.5" />
-                      </Button>
-                      <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => share(party.inviteUrl)} aria-label="Share invite">
-                        <Share2 className="size-3.5" />
-                      </Button>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <Input
-                        value={paste}
-                        onChange={(e) => setPaste(e.target.value)}
-                        placeholder="…or paste their join code here"
-                        className="h-8 text-xs"
-                      />
-                      <Button variant="outline" size="sm" onClick={acceptPaste} disabled={busy || !paste.trim()}>
-                        Accept
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
               </div>
             ) : null}
 
-            {replyUrl ? (
-              <div className="space-y-1.5 border-b border-border/60 bg-primary/5 px-5 py-4">
-                <p className="text-xs font-medium">Send this join code back to the host:</p>
-                <div className="flex gap-1.5">
-                  <Input readOnly value={replyUrl} className="h-8 font-mono text-[0.625rem]" />
-                  <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => copy(replyUrl, "Join code")} aria-label="Copy join code">
-                    <Copy className="size-3.5" />
-                  </Button>
-                </div>
-                <div className="flex gap-1.5">
-                  <Button variant="outline" size="sm" onClick={() => share(replyUrl)}>
-                    <Share2 className="size-3.5" /> Share
-                  </Button>
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={`https://wa.me/?text=${encodeURIComponent(replyUrl)}`} target="_blank" rel="noreferrer noopener">
-                      WhatsApp
-                    </a>
-                  </Button>
-                </div>
-                <p className="text-[0.6875rem] text-muted-foreground">Waiting for the host to accept you…</p>
+            {!isHost && party.status === "waiting" ? (
+              <div className="border-b border-border/60 bg-amber-500/5 px-5 py-3 text-xs text-muted-foreground">
+                {retries > 0
+                  ? `Waiting for the host to open “${party.partyCode}”… retrying (${retries})`
+                  : "Connected — loading the party…"}
+                {retries > 0 && !shouldRetry(retries) ? (
+                  <button type="button" onClick={() => setRetries(1)} className="ml-1 font-medium text-foreground underline">
+                    Try again
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
@@ -402,7 +366,7 @@ export function PartyPanel({ channelId }: { channelId: string | null }) {
 
             <div className="border-t border-border/60 px-5 py-3">
               <Button variant="outline" size="sm" onClick={leave} className="text-destructive hover:text-destructive">
-                <LogOut className="size-3.5" /> Leave party
+                <LogOut className="size-3.5" /> {isHost ? "End the party" : "Leave party"}
               </Button>
             </div>
           </>
