@@ -11,12 +11,12 @@ export function Seo() {
     let id = ""
     try { id = decodeURIComponent(pathname.slice(7)) } catch { /* unknown URL */ }
     const channel = watch ? getChannel(id) : undefined
-    const title = pathname === "/" ? "Zepvi — Free live TV from around the world"
-      : pathname === "/browse" ? "Browse live TV channels | Zepvi"
-      : channel ? `${channel.name} — Watch live | Zepvi`
-      : pathname === "/sports" ? "Sports — live schedule | Zepvi"
-      : pathname === "/favourites" ? "Your favourites | Zepvi" : "Page not found | Zepvi"
-    const description = channel ? `Watch ${channel.name} live on Zepvi. Stream availability depends on the broadcaster.`
+    const title = pathname === "/" ? "Zavva — Free live TV from around the world"
+      : pathname === "/browse" ? "Browse live TV channels | Zavva"
+      : channel ? `${channel.name} — Watch live | Zavva`
+      : pathname === "/sports" ? "Sports — live schedule | Zavva"
+      : pathname === "/favourites" ? "Your favourites | Zavva" : "Page not found | Zavva"
+    const description = channel ? `Watch ${channel.name} live on Zavva. Stream availability depends on the broadcaster.`
       : pathname === "/sports" ? "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB."
       : "Live TV. Less noise. Your channels, worldwide."
     document.title = title
@@ -38,20 +38,20 @@ export function Seo() {
     const origin = "https://zepvi.vercel.app"
     const ld = pathname === "/"
       ? { "@context": "https://schema.org", "@graph": [
-          { "@type": "WebSite", name: "Zepvi", url: `${origin}/`, description: "Live TV. Less noise. Your channels, worldwide.", inLanguage: "en",
+          { "@type": "WebSite", name: "Zavva", url: `${origin}/`, description: "Live TV. Less noise. Your channels, worldwide.", inLanguage: "en",
             potentialAction: { "@type": "SearchAction", target: `${origin}/browse?q={search_term_string}`, "query-input": "required name=search_term_string" } },
-          { "@type": "WebApplication", name: "Zepvi", url: `${origin}/`, applicationCategory: "EntertainmentApplication", operatingSystem: "Web", isAccessibleForFree: true },
+          { "@type": "WebApplication", name: "Zavva", url: `${origin}/`, applicationCategory: "EntertainmentApplication", operatingSystem: "Web", isAccessibleForFree: true },
         ] }
       : pathname === "/browse"
         ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Browse live TV channels", url: `${origin}/browse`,
-            isPartOf: { "@type": "WebSite", name: "Zepvi", url: `${origin}/` } }
+            isPartOf: { "@type": "WebSite", name: "Zavva", url: `${origin}/` } }
         : pathname === "/sports"
           ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Sports — live schedule", url: `${origin}/sports`,
               description: "Live sports schedule by day: fixtures, scores and times.",
-              isPartOf: { "@type": "WebSite", name: "Zepvi", url: `${origin}/` } }
+              isPartOf: { "@type": "WebSite", name: "Zavva", url: `${origin}/` } }
           : channel
-          ? { "@context": "https://schema.org", "@type": "WebPage", name: `${channel.name} — Watch live | Zepvi`, url: canonical,
-              about: { "@type": "BroadcastChannel", name: channel.name, description: `Watch ${channel.name} live through Zepvi's public channel catalog.` },
+          ? { "@context": "https://schema.org", "@type": "WebPage", name: `${channel.name} — Watch live | Zavva`, url: canonical,
+              about: { "@type": "BroadcastChannel", name: channel.name, description: `Watch ${channel.name} live through Zavva's public channel catalog.` },
               breadcrumb: { "@type": "BreadcrumbList", itemListElement: [
                 { "@type": "ListItem", position: 1, name: "Home", item: `${origin}/` },
                 { "@type": "ListItem", position: 2, name: "Browse", item: `${origin}/browse` },

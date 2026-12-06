@@ -1,8 +1,8 @@
-# Zepvi
+# Zavva
 
-> Free live TV from around the world. Zepvi is a browser app for discovering and playing publicly listed live TV channels indexed by the independent iptv-org community. "Live TV. Less noise. Your channels, worldwide."
+> Free live TV from around the world. Zavva is a browser app for discovering and playing publicly listed live TV channels indexed by the independent iptv-org community. "Live TV. Less noise. Your channels, worldwide."
 
-Zepvi does not host, own, or retransmit any streams. Playback URLs come from the iptv-org public catalog and are fetched directly by the viewer's browser from the broadcasters' own servers. Availability depends entirely on the broadcaster.
+Zavva does not host, own, or retransmit any streams. Playback URLs come from the iptv-org public catalog and are fetched directly by the viewer's browser from the broadcasters' own servers. Availability depends entirely on the broadcaster.
 
 ## Key pages
 
