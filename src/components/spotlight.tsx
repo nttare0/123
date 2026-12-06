@@ -66,7 +66,7 @@ export function Spotlight() {
             srcSet={item.imageSmall ? `${item.imageSmall} 640w, ${item.image} 1280w` : undefined}
             sizes="100vw" decoding="async"
             onError={() => setFailedImage(item.image)} className="absolute inset-0 -z-20 size-full object-cover object-[center_25%] sm:object-[center_30%]" />
-        ) : <img src={FALLBACK_MOVIES[index % FALLBACK_MOVIES.length].image} alt="Zavva curated title artwork" className="absolute inset-0 -z-20 size-full object-cover" />}
+        ) : <img src={FALLBACK_MOVIES[index % FALLBACK_MOVIES.length].image} alt="Vunta curated title artwork" className="absolute inset-0 -z-20 size-full object-cover" />}
       <div className="w-full px-6 pt-36 pb-10 sm:px-10 sm:pb-14">
         {item ? (
           <div className="max-w-lg space-y-4" aria-live="off" aria-atomic="true">
