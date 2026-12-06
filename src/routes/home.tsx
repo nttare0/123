@@ -35,7 +35,7 @@ export function HomePage() {
 
   return (
     <main className="w-full min-w-0 pb-8">
-      <h1 className="sr-only">Zepvi — live TV and upcoming shows</h1>
+      <h1 className="sr-only">Zavva — live TV and upcoming shows</h1>
       <Spotlight />
 
       <div className="space-y-7 px-4 pt-6 sm:px-6 lg:px-10">
