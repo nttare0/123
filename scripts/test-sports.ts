@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict"
 
-import { dayKey, formatKickoff, parseEvent } from "../src/lib/sports"
+import { dayKey, formatKickoff, parseEvent, shiftDay } from "../src/lib/sports"
 
 const REAL_EVENT = {
   idEvent: "2475511",
@@ -53,6 +53,14 @@ function main() {
 
   // day key is local-calendar based
   assert.match(dayKey(new Date(2026, 10, 5)), /^2026-11-05$/)
+
+  // day stepping across month and year boundaries
+  assert.equal(shiftDay("2026-11-30", 1), "2026-12-01")
+  assert.equal(shiftDay("2026-12-01", -1), "2026-11-30")
+  assert.equal(shiftDay("2026-12-31", 1), "2027-01-01")
+  assert.equal(shiftDay("2027-01-01", -1), "2026-12-31")
+  assert.equal(shiftDay("2026-03-01", -1), "2026-02-28")
+  assert.equal(shiftDay("2026-11-15", 0), "2026-11-15")
 
   // kickoff formatting: always HH:MM-ish or the em dash fallback
   assert.equal(formatKickoff(null), "—")

@@ -14,6 +14,7 @@ import { BrowsePage } from "@/routes/browse"
 import { FavouritesPage } from "@/routes/favourites"
 import { HomePage } from "@/routes/home"
 import { NotFoundPage } from "@/routes/not-found"
+import { SportsPage } from "@/routes/sports"
 import { WatchPage } from "@/routes/watch"
 
 function Shell() {
@@ -37,6 +38,7 @@ function Shell() {
         <Route path="browse" element={<BrowsePage />} />
         <Route path="watch/:channelId" element={<WatchPage />} />
         <Route path="favourites" element={<FavouritesPage />} />
+        <Route path="sports" element={<SportsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

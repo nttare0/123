@@ -14,8 +14,10 @@ export function Seo() {
     const title = pathname === "/" ? "Zepvi — Free live TV from around the world"
       : pathname === "/browse" ? "Browse live TV channels | Zepvi"
       : channel ? `${channel.name} — Watch live | Zepvi`
+      : pathname === "/sports" ? "Sports — live schedule | Zepvi"
       : pathname === "/favourites" ? "Your favourites | Zepvi" : "Page not found | Zepvi"
     const description = channel ? `Watch ${channel.name} live on Zepvi. Stream availability depends on the broadcaster.`
+      : pathname === "/sports" ? "Live sports schedule by day: fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB."
       : "Live TV. Less noise. Your channels, worldwide."
     document.title = title
     const set = (selector: string, attribute: string, value: string) => document.querySelector(selector)?.setAttribute(attribute, value)
@@ -29,7 +31,7 @@ export function Seo() {
     set('meta[property="og:url"]', 'content', canonical)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.append(robots) }
-    robots.content = pathname === "/" || (pathname === "/browse" && !search) ? "index,follow" : "noindex,follow"
+    robots.content = pathname === "/" || pathname === "/sports" || (pathname === "/browse" && !search) ? "index,follow" : "noindex,follow"
 
     // Route-level structured data (schema.org) so search engines and
     // AI assistants understand what each page is.
@@ -43,7 +45,11 @@ export function Seo() {
       : pathname === "/browse"
         ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Browse live TV channels", url: `${origin}/browse`,
             isPartOf: { "@type": "WebSite", name: "Zepvi", url: `${origin}/` } }
-        : channel
+        : pathname === "/sports"
+          ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Sports — live schedule", url: `${origin}/sports`,
+              description: "Live sports schedule by day: fixtures, scores and times.",
+              isPartOf: { "@type": "WebSite", name: "Zepvi", url: `${origin}/` } }
+          : channel
           ? { "@context": "https://schema.org", "@type": "WebPage", name: `${channel.name} — Watch live | Zepvi`, url: canonical,
               about: { "@type": "BroadcastChannel", name: channel.name, description: `Watch ${channel.name} live through Zepvi's public channel catalog.` },
               breadcrumb: { "@type": "BreadcrumbList", itemListElement: [
