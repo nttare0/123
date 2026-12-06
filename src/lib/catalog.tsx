@@ -37,7 +37,12 @@ interface CatalogContextValue {
 const CatalogContext = React.createContext<CatalogContextValue | null>(null)
 
 async function fetchJson(url: string, onProgress?: (ratio: number) => void): Promise<unknown> {
-  const res = await fetch(url, { headers: { accept: "application/json" } })
+  // 60s bound so a stalled download lands on the error + Retry screen instead
+  // of an endless splash; generous enough for slow-but-healthy connections.
+  const res = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(60_000),
+  })
   if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`)
 
   const total = Number(res.headers.get("content-length") ?? 0)

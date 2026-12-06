@@ -110,7 +110,12 @@ async function acquireSlot(): Promise<void> {
 
 async function apiFetch(path: string): Promise<Response> {
   await acquireSlot()
-  return fetch(`${API_BASE}/${path}`, { headers: { Accept: "application/json" } })
+  // A hung request must not hold a rate-limit slot — fail and let the
+  // day-level `failed` handling offer a retry.
+  return fetch(`${API_BASE}/${path}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(15_000),
+  })
 }
 
 /* --- pure helpers ------------------------------------------------------- */
