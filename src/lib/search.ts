@@ -133,12 +133,13 @@ export interface Filters {
 
 /** Can this channel produce at least one source a browser may actually load? */
 export function isListable(channel: Channel, hideHeaderOnly: boolean): boolean {
-  if (!isPlayable(channel) && hideHeaderOnly) return false
-  return channel.sources.some((s) => {
-    if (hideHeaderOnly && (s.referrer || s.userAgent)) return false
-    if (httpsOnly() && !s.url.startsWith("https://")) return false
-    return true
-  })
+  // Runs at render time — must work off srcStats while stream URLs are lazy.
+  const src = sourceStats(channel)
+  if (!src.count) return false
+  if (hideHeaderOnly && httpsOnly()) return src.cleanHttps
+  if (hideHeaderOnly) return src.clean
+  if (httpsOnly()) return src.hasHttps
+  return true
 }
 
 export function filterChannels(index: CatalogIndex, filters: Filters): Channel[] {

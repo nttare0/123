@@ -23,6 +23,7 @@ export function sourceStats(channel: Channel): SourceStats {
     topQuality: channel.sources[0]?.quality,
     hasHttps: channel.sources.some((s) => s.url.startsWith("https://")),
     clean: channel.sources.some((s) => !s.referrer && !s.userAgent),
+    cleanHttps: channel.sources.some((s) => !s.referrer && !s.userAgent && s.url.startsWith("https://")),
   }
 }
 

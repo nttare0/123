@@ -4,6 +4,7 @@
 import assert from "node:assert/strict"
 
 import { isPlayable, sourceStats } from "../src/lib/collections"
+import { isListable } from "../src/lib/search"
 import type { Channel } from "../src/lib/iptv/types"
 import { shrunkLogo } from "../src/lib/format"
 
@@ -54,10 +55,11 @@ const channel = (sources: Channel["sources"], srcStats?: Channel["srcStats"]): C
 // Precomputed stats win (light catalog before streams.json merges).
 const precomputed = channel(
   [],
-  { count: 4, topQuality: "1080p", hasHttps: true, clean: true },
+  { count: 4, topQuality: "1080p", hasHttps: true, clean: true, cleanHttps: true },
 )
-assert.deepEqual(sourceStats(precomputed), { count: 4, topQuality: "1080p", hasHttps: true, clean: true })
+assert.deepEqual(sourceStats(precomputed), { count: 4, topQuality: "1080p", hasHttps: true, clean: true, cleanHttps: true })
 assert.equal(isPlayable(precomputed), true)
+assert.equal(isListable(precomputed, true), true)
 
 // Without them, derive from the sources themselves (tests, full catalog).
 const derived = channel([
@@ -67,7 +69,11 @@ const derived = channel([
 assert.equal(sourceStats(derived).count, 2)
 assert.equal(sourceStats(derived).topQuality, "720p")
 assert.equal(sourceStats(derived).hasHttps, true)
+assert.equal(sourceStats(derived).cleanHttps, true)
 assert.equal(isPlayable(derived), true)
+
+// A channel with zero sources is never listable, stats or not.
+assert.equal(isListable(channel([]), false), false)
 
 const headersOnly = channel([{ url: "https://a.example/live.m3u8", userAgent: true }])
 assert.equal(isPlayable(headersOnly), false)
