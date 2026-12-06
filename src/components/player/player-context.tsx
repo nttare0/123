@@ -74,7 +74,7 @@ const PlayerContext = React.createContext<PlayerContextValue | null>(null)
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { getChannel, index } = useCatalog()
+  const { getChannel, index, streamsReady } = useCatalog()
   const settings = useSettings()
   const setSettings = useSettings((s) => s.set)
   const addRecent = useLibrary((s) => s.addRecent)
@@ -98,8 +98,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const channel = channelId ? (getChannel(channelId) ?? null) : null
 
   const sources = React.useMemo(
-    () => (channel ? selectSources(channel, settings.hideHeaderOnly) : []),
-    [channel, settings.hideHeaderOnly],
+    () => {
+      // Recompute when the lazy stream URLs merge into the channel objects.
+      void streamsReady
+      return channel ? selectSources(channel, settings.hideHeaderOnly) : []
+    },
+    [channel, settings.hideHeaderOnly, streamsReady],
   )
   const safeIndex = sources.length ? Math.min(sourceIndex, sources.length - 1) : 0
   const source = sources[safeIndex] ?? null

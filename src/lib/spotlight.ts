@@ -5,6 +5,8 @@ export interface SpotlightItem {
   year?: number
   curated?: boolean
   image: string
+  /** Tile/mobile-sized variant when the host exposes one; feeds `srcset`. */
+  imageSmall?: string
   url: string
   description?: string
   kind: "Movie" | "Anime"
@@ -28,7 +30,9 @@ export function normalizeMovies(data: unknown, now = new Date()): SpotlightItem[
         typeof movie.name !== "string" || !movie.name.trim() || !image ||
         !year || year < now.getUTCFullYear() - 1 || year > now.getUTCFullYear() + 1) return []
     seen.add(id)
-    return [{ id, title: movie.name.trim(), year, image, url: `https://www.imdb.com/title/${id}/`,
+    return [{ id, title: movie.name.trim(), year, image,
+      imageSmall: image.includes("/background/medium/") ? image.replace("/background/medium/", "/background/small/") : undefined,
+      url: `https://www.imdb.com/title/${id}/`,
       description: typeof movie.description === "string" ? movie.description.replace(/<[^>]*>/g, " ").trim() : undefined,
       kind: "Movie" }]
   }).sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
@@ -81,8 +85,10 @@ export function normalizeAnime(data: unknown): SpotlightItem[] {
     const year = Number(String(attrs.startDate ?? "").match(/^\d{4}/)?.[0]) || undefined
     const raw = typeof attrs.description === "string" ? attrs.description
       : typeof attrs.synopsis === "string" ? attrs.synopsis : ""
+    const small = image.replace(/\/(?:large|original)\./, "/small.")
     return [{
       id: `kitsu-${id}`, title, year, image,
+      imageSmall: small !== image ? small : undefined,
       url: `https://kitsu.io/anime/${encodeURIComponent(slug)}/`,
       description: raw ? raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : undefined,
       kind: "Anime",

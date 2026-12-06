@@ -1,4 +1,4 @@
-import { categoryName, countryInfo, isPlayable } from "@/lib/collections"
+import { categoryName, countryInfo, isPlayable, sourceStats } from "@/lib/collections"
 import { qualityRank } from "@/lib/iptv/merge"
 import type { Channel, Meta } from "@/lib/iptv/types"
 import { httpsOnly } from "@/stores/settings"
@@ -29,7 +29,7 @@ export function buildIndex(channels: Channel[], meta: Meta): CatalogIndex {
 
   for (const channel of channels) {
     byId.set(channel.id, channel)
-    totalSources += channel.sources.length
+    totalSources += sourceStats(channel).count
 
     const countryList = byCountry.get(channel.country) ?? []
     countryList.push(channel)
@@ -86,11 +86,12 @@ function isSubsequence(text: string, needle: string): boolean {
 
 /** Channels with more mirrors, artwork and clean https streams rank higher. */
 export function popularity(channel: Channel): number {
+  const src = sourceStats(channel)
   let score = 0
-  score += Math.min(channel.sources.length, 6) * 12
+  score += Math.min(src.count, 6) * 12
   if (channel.logo) score += 10
-  score += qualityRank(channel.sources[0]?.quality) * 4
-  if (channel.sources.some((s) => s.url.startsWith("https://"))) score += 8
+  score += qualityRank(src.topQuality) * 4
+  if (src.hasHttps) score += 8
   if (isPlayable(channel)) score += 20
   return score
 }

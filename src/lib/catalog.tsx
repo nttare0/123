@@ -32,9 +32,25 @@ interface CatalogContextValue {
   meta: Meta
   generatedAt: string
   getChannel: (id: string | undefined | null) => Channel | undefined
+  /** True once stream URLs (the lazy streams.json) are merged into the channels. */
+  streamsReady: boolean
 }
 
 const CatalogContext = React.createContext<CatalogContextValue | null>(null)
+
+interface StreamsDoc {
+  streams: Record<string, { sources: Channel["sources"]; website?: string }>
+}
+
+/* Stream URLs live in their own file so first paint waits on far fewer bytes.
+ * The request starts as soon as the catalog is ready and merges in place. */
+let streamsDocPromise: Promise<StreamsDoc | null> | null = null
+function fetchStreamsDoc(): Promise<StreamsDoc | null> {
+  streamsDocPromise ??= fetchJson("/data/streams.json")
+    .then((raw) => raw as StreamsDoc)
+    .catch(() => null)
+  return streamsDocPromise
+}
 
 async function fetchJson(url: string, onProgress?: (ratio: number) => void): Promise<unknown> {
   // 60s bound so a stalled download lands on the error + Retry screen instead
@@ -73,6 +89,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = React.useState<string | null>(null)
   const [progress, setProgress] = React.useState(0)
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
+  const [streamsReady, setStreamsReady] = React.useState(false)
   const [meta, setMeta] = React.useState<Meta>(EMPTY_META)
 
   React.useEffect(() => {
@@ -82,7 +99,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       try {
         const [metaData, catalogData] = await Promise.all([
           fetchJson("/data/meta.json", (ratio) => !cancelled && setProgress(ratio * 0.08)),
-          fetchJson("/data/catalog.json", (ratio) => !cancelled && setProgress(0.08 + ratio * 0.92)),
+          fetchJson("/data/channels.json", (ratio) => !cancelled && setProgress(0.08 + ratio * 0.92)),
         ])
         if (cancelled) return
         setMeta(metaData as Meta)
@@ -100,6 +117,29 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       cancelled = true
     }
   }, [])
+
+  /* Merge lazy stream URLs into the channel objects once both sides exist. */
+  React.useEffect(() => {
+    if (status !== "ready" || !catalog) return
+    let active = true
+    void fetchStreamsDoc().then((doc) => {
+      if (!active) return
+      if (doc) {
+        for (const channel of catalog.channels) {
+          const entry = doc.streams[channel.id]
+          if (!entry) continue
+          channel.sources = entry.sources
+          if (entry.website) channel.website = entry.website
+        }
+      }
+      // Flip even when the fetch failed so consumers can tell "loaded but
+      // empty" from "still coming" and surface their own error states.
+      setStreamsReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [catalog, status])
 
   const index = React.useMemo(
     () => (catalog ? buildIndex(catalog.channels, meta) : EMPTY_INDEX),
@@ -121,8 +161,9 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       meta,
       generatedAt: catalog?.generatedAt ?? "",
       getChannel,
+      streamsReady,
     }),
-    [catalog, error, getChannel, index, meta, progress, status],
+    [catalog, error, getChannel, index, meta, progress, status, streamsReady],
   )
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>

@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { monogram, hueFromString } from "@/lib/format"
+import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
 import type { Channel } from "@/lib/iptv/types"
 import { cn } from "@/lib/utils"
 
@@ -35,8 +35,10 @@ export function ChannelLogo({ channel, className, plain }: ChannelLogoProps) {
       {showImage ? (
         <>
           <img
-            src={channel.logo}
+            src={shrunkLogo(channel.logo)}
             alt=""
+            width={320}
+            height={320}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"

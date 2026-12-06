@@ -63,6 +63,8 @@ export function Spotlight() {
       <div className="relative isolate flex min-h-[420px] items-end bg-zinc-950 sm:min-h-[540px] lg:min-h-[min(72vh,780px)]">
         {item?.image && failedImage !== item.image ? (
           <img key={item.image} src={item.image} alt={`${item.title}${item.curated ? " — original title artwork" : " poster"}`} fetchPriority="high"
+            srcSet={item.imageSmall ? `${item.imageSmall} 640w, ${item.image} 1280w` : undefined}
+            sizes="100vw" decoding="async"
             onError={() => setFailedImage(item.image)} className="absolute inset-0 -z-20 size-full object-cover object-[center_25%] sm:object-[center_30%]" />
         ) : <img src={FALLBACK_MOVIES[index % FALLBACK_MOVIES.length].image} alt="Zepvi curated title artwork" className="absolute inset-0 -z-20 size-full object-cover" />}
       <div className="w-full px-6 pt-36 pb-10 sm:px-10 sm:pb-14">

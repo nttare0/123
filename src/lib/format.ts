@@ -57,3 +57,17 @@ export function hostnameOf(url: string): string {
     return url
   }
 }
+
+/**
+ * Ask image hosts for a tile-sized copy. Logos are shown at ≤160 CSS px but
+ * often arrive as multi-hundred-KB originals; the on-error monogram fallback
+ * covers any host that rejects the rewritten URL.
+ */
+export function shrunkLogo(url: string | undefined): string | undefined {
+  if (!url) return url
+  // i.imgur.com/abc123.png → abc123m.png (max 320 px on the long edge).
+  const imgur = url.match(/^(https:\/\/i\.imgur\.com\/\w+)\.(png|jpe?g|gif|webp)$/i)
+  if (imgur) return `${imgur[1]}m.${imgur[2]}`
+  // upload.wikimedia.org/.../thumb/.../960px-Name.png → 256px-Name.png.
+  return url.replace(/\/(\d{3,4})px-/g, (match, px: string) => (Number(px) > 256 ? "/256px-" : match))
+}

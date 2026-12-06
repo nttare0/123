@@ -17,7 +17,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { buildMeta, mergeCatalog } from "../src/lib/iptv/merge.ts"
-import type { RawBundle } from "../src/lib/iptv/types.ts"
+import type { Channel, RawBundle } from "../src/lib/iptv/types.ts"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const RAW_DIR = path.join(ROOT, "data", "raw")
@@ -172,9 +172,31 @@ async function main() {
   const meta = buildMeta(raw, generatedAt)
 
   await mkdir(OUT_DIR, { recursive: true })
-  const catalogPath = path.join(OUT_DIR, "catalog.json")
+  // Stream URLs are only needed when something actually plays. Ship them in a
+  // separate file that browsers fetch in the background, so first paint waits
+  // on ~half the bytes and ~half the JSON.parse work.
+  const streams: Record<string, { sources: Channel["sources"]; website?: string }> = {}
+  const lightChannels = catalog.channels.map((channel) => {
+    const { sources, website, ...rest } = channel
+    streams[channel.id] = website ? { sources, website } : { sources }
+    return {
+      ...rest,
+      sources: [],
+      srcStats: {
+        count: sources.length,
+        topQuality: sources[0]?.quality,
+        hasHttps: sources.some((s) => s.url.startsWith("https://")),
+        clean: sources.some((s) => !s.referrer && !s.userAgent),
+      },
+    }
+  })
+  const channelsDoc = { ...catalog, channels: lightChannels }
+  const streamsDoc = { generatedAt, streams }
+  const channelsPath = path.join(OUT_DIR, "channels.json")
+  const streamsPath = path.join(OUT_DIR, "streams.json")
   const metaPath = path.join(OUT_DIR, "meta.json")
-  await writeFile(catalogPath, JSON.stringify(catalog))
+  await writeFile(channelsPath, JSON.stringify(channelsDoc))
+  await writeFile(streamsPath, JSON.stringify(streamsDoc))
   await writeFile(metaPath, JSON.stringify(meta))
 
   const kb = (n: number) => `${(n / 1024).toFixed(0)} kB`
@@ -186,8 +208,9 @@ async function main() {
   log(`  dropped (blocked)   ${stats.skippedBlocked}`)
   log(`  headers-only chans  ${stats.skippedHeadersOnly}`)
   log("")
-  log(`  public/data/catalog.json  ${kb(catalog.channels.length ? Buffer.byteLength(JSON.stringify(catalog)) : 0)}`)
-  log(`  public/data/meta.json     ${kb(Buffer.byteLength(JSON.stringify(meta)))}`)
+  log(`  public/data/channels.json  ${kb(catalog.channels.length ? Buffer.byteLength(JSON.stringify(channelsDoc)) : 0)}`)
+  log(`  public/data/streams.json   ${kb(Buffer.byteLength(JSON.stringify(streamsDoc)))}`)
+  log(`  public/data/meta.json      ${kb(Buffer.byteLength(JSON.stringify(meta)))}`)
   log(`▸ Done in ${((Date.now() - started) / 1000).toFixed(1)}s`)
 }
 
