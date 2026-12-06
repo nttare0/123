@@ -2,12 +2,15 @@ import { track } from "@vercel/analytics/react"
 
 /**
  * Live sports schedule, fetched client-side from TheSportsDB's free v1 API
- * (documented free key `123`, 30 req/min).
+ * (documented free key `123`).
  * https://www.thesportsdb.com/free_sports_api
  *
- * Rate-limit etiquette follows the API-Football guide the user linked:
- * cache aggressively per day, respect 429, back off progressively.
- * https://www.api-football.com/news/post/how-ratelimit-works
+ * The free key returns at most 3 events per call and the unfiltered day call
+ * favours a single sport, so one day is assembled from many calls: the plain
+ * day call plus one call per sport (each capped at 3). Calls run through a
+ * rate-limited queue (max 20 per 65s, under the documented 30 req/min free
+ * limit, per the API-Football rate-limit guide) and results are cached per
+ * day. https://www.api-football.com/news/post/how-ratelimit-works
  */
 
 export interface SportsEvent {
@@ -29,7 +32,12 @@ export interface SportsEvent {
 interface DayCache {
   fetchedAt: number
   failed: boolean
-  events: SportsEvent[]
+  /** merged multi-sport list (null until the first fetch completes) */
+  events: SportsEvent[] | null
+  /** cheap unfiltered top-of-day list, available before the full pass */
+  preview: SportsEvent[]
+  /** which sports the merged list covers; null = the full SPORT_FILTERS set */
+  sports: string[] | null
 }
 
 interface CacheShape {
@@ -41,6 +49,71 @@ const CACHE_KEY = "live-tv-hub:sports"
 const CACHE_TTL_MS = 30 * 60 * 1000 // refetch at most twice an hour per day
 const RETRY_AFTER_429_MS = 60 * 60 * 1000 // back off a full hour on 429
 const MAX_CACHED_DAYS = 14
+
+/**
+ * Sports queried per day (TheSportsDB `strSport` values). Each call brings up
+ * to 3 events of that sport, so this list is what "other sports" can show —
+ * anything the free API provides for these sports appears.
+ */
+export const SPORT_FILTERS = [
+  "Soccer",
+  "Basketball",
+  "American Football",
+  "Baseball",
+  "Ice Hockey",
+  "Tennis",
+  "Golf",
+  "Rugby",
+  "Cricket",
+  "Motorsport",
+  "Fighting",
+  "Boxing",
+  "MMA",
+  "Cycling",
+  "Volleyball",
+]
+
+/** Sports fetched for every day of the week view (rate-limit budget). */
+export const WEEK_SPORTS = [
+  "Soccer",
+  "Basketball",
+  "American Football",
+  "Baseball",
+  "Ice Hockey",
+  "Tennis",
+  "Motorsport",
+  "Fighting",
+]
+
+/* --- rate-limited fetch queue ------------------------------------------ */
+/* The free key allows ~30 requests/minute; stay well under it. */
+
+const MAX_PER_WINDOW = 20
+const WINDOW_MS = 65_000
+let windowStart = 0
+let windowUsed = 0
+
+async function acquireSlot(): Promise<void> {
+  while (true) {
+    const now = Date.now()
+    if (now - windowStart >= WINDOW_MS) {
+      windowStart = now
+      windowUsed = 0
+    }
+    if (windowUsed < MAX_PER_WINDOW) {
+      windowUsed++
+      return
+    }
+    await new Promise((resolve) => setTimeout(resolve, windowStart + WINDOW_MS - now + 50))
+  }
+}
+
+async function apiFetch(path: string): Promise<Response> {
+  await acquireSlot()
+  return fetch(`${API_BASE}/${path}`, { headers: { Accept: "application/json" } })
+}
+
+/* --- pure helpers ------------------------------------------------------- */
 
 /** Local calendar day key (the schedule is per-day). */
 export function dayKey(d: Date): string {
@@ -54,6 +127,26 @@ export function dayKey(d: Date): string {
 export function shiftDay(day: string, delta: number): string {
   const [y, m, d] = day.split("-").map(Number)
   return dayKey(new Date(y, m - 1, d + delta))
+}
+
+/** The Monday→Sunday day keys of the week containing `day`. */
+export function weekDays(day: string): string[] {
+  const [y, m, d] = day.split("-").map(Number)
+  const date = new Date(y, m - 1, d)
+  const mondayOffset = (date.getDay() + 6) % 7 // getDay: Sun=0 → Mon=0..Sun=6
+  const monday = new Date(y, m - 1, d - mondayOffset)
+  return Array.from({ length: 7 }, (_, i) => dayKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)))
+}
+
+/** Merge per-sport results: dedupe by id, sort by kickoff. */
+export function mergeSportEvents(lists: SportsEvent[][]): SportsEvent[] {
+  const byId = new Map<string, SportsEvent>()
+  for (const list of lists) {
+    for (const event of list) {
+      if (!byId.has(event.id)) byId.set(event.id, event)
+    }
+  }
+  return [...byId.values()].sort((a, b) => (a.startTs ?? Infinity) - (b.startTs ?? Infinity))
 }
 
 /** Parse one raw TheSportsDB event (shape verified against the live API). */
@@ -104,6 +197,8 @@ export interface SportsResult {
   failed: boolean
 }
 
+/* --- per-day cache ------------------------------------------------------ */
+
 function readCache(): CacheShape {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
@@ -121,7 +216,6 @@ function writeDay(day: string, entry: DayCache) {
   try {
     const cache = readCache()
     cache.days[day] = entry
-    /* keep the cache bounded: drop the oldest days beyond the cap */
     const keys = Object.keys(cache.days)
     if (keys.length > MAX_CACHED_DAYS) {
       keys
@@ -135,46 +229,119 @@ function writeDay(day: string, entry: DayCache) {
   }
 }
 
-/**
- * Events for one local day. Served from cache when fresh; on network failure
- * or 429 the last known list is returned with `failed`, and the API is not
- * called again until the back-off window passes. `force` ignores both.
- */
-export async function fetchDayEvents(day: string, force = false): Promise<SportsResult> {
-  const cache = readCache()
-  const entry = cache.days[day]
+/* --- in-flight dedupe (sidebar + page share one request per day) -------- */
 
-  if (!force && entry && !entry.failed && Date.now() - entry.fetchedAt < CACHE_TTL_MS) {
-    return { events: entry.events, day, fromCache: true, failed: false }
-  }
-  if (!force && entry?.failed && Date.now() - entry.fetchedAt < RETRY_AFTER_429_MS) {
-    return { events: entry.events, day, fromCache: true, failed: true }
-  }
+const inflightFull = new Map<string, Promise<SportsResult>>()
+const inflightPreview = new Map<string, Promise<SportsResult>>()
 
+/** Does the cached merge already cover the wanted sports? */
+function covers(cached: DayCache, wanted: string[]): boolean {
+  if (cached.sports === null) return true
+  return wanted.every((s) => cached.sports!.includes(s))
+}
+
+async function fetchJson(path: string): Promise<{ events: Record<string, unknown>[] | null } | null> {
   try {
-    const res = await fetch(`${API_BASE}/eventsday.php?d=${day}`, {
-      headers: { Accept: "application/json" },
-    })
-    if (res.status === 429) {
-      writeDay(day, { fetchedAt: Date.now(), failed: true, events: entry?.events ?? [] })
-      return { events: entry?.events ?? [], day, fromCache: true, failed: true }
-    }
+    const res = await apiFetch(path)
+    if (res.status === 429) throw new Error("429")
     if (!res.ok) throw new Error(`sports ${res.status}`)
-    const body = (await res.json()) as { events: Record<string, unknown>[] | null }
-    const events = (body.events ?? [])
-      .map(parseEvent)
-      .filter((e): e is SportsEvent => e !== null)
-      .sort((a, b) => (a.startTs ?? Infinity) - (b.startTs ?? Infinity))
-    writeDay(day, { fetchedAt: Date.now(), failed: false, events })
-    track("sports_loaded", {})
-    return { events, day, fromCache: false, failed: false }
+    return (await res.json()) as { events: Record<string, unknown>[] | null }
   } catch {
-    writeDay(day, { fetchedAt: Date.now(), failed: true, events: entry?.events ?? [] })
-    return { events: entry?.events ?? [], day, fromCache: true, failed: true }
+    return null
   }
 }
 
-/** Today's events for the viewer's local day (used by the sidebar). */
+function parseList(body: { events: Record<string, unknown>[] | null } | null): SportsEvent[] {
+  return (body?.events ?? []).map(parseEvent).filter((e): e is SportsEvent => e !== null)
+}
+
+/**
+ * Cheap first pass: the unfiltered day call (3 events, whichever sport the
+ * API surfaces first). Cached as the day's preview; superseded by the full
+ * multi-sport pass.
+ */
+export function fetchDayPreview(day: string): Promise<SportsResult> {
+  const cached = readCache().days[day]
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    return Promise.resolve({
+      events: cached.events ?? cached.preview,
+      day,
+      fromCache: true,
+      failed: cached.failed,
+    })
+  }
+  const existing = inflightPreview.get(day) ?? inflightFull.get(day)
+  if (existing) return existing
+
+  const promise = (async (): Promise<SportsResult> => {
+    const body = await fetchJson(`eventsday.php?d=${day}`)
+    const preview = parseList(body)
+    const failed = body === null
+    const prev = readCache().days[day]
+    writeDay(day, {
+      fetchedAt: failed ? (prev?.fetchedAt ?? Date.now()) : Date.now(),
+      failed,
+      events: prev?.events ?? null,
+      preview,
+      sports: prev?.sports ?? null,
+    })
+    return { events: preview, day, fromCache: false, failed }
+  })()
+  inflightPreview.set(day, promise)
+  promise.finally(() => inflightPreview.delete(day))
+  return promise
+}
+
+/**
+ * Merged multi-sport pass for one day: the unfiltered top-of-day call plus
+ * one call per requested sport (the free key caps each at 3 results), merged,
+ * deduped and sorted. Repeated calls accumulate sport coverage in the cache.
+ * Pass `sports` (e.g. WEEK_SPORTS) for a cheaper subset.
+ */
+export function fetchDayEvents(day: string, force = false, sports: string[] = SPORT_FILTERS): Promise<SportsResult> {
+  const cached = readCache().days[day]
+  if (!force && cached?.events && covers(cached, sports) && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    return Promise.resolve({ events: cached.events, day, fromCache: true, failed: false })
+  }
+  if (!force && cached?.failed && Date.now() - cached.fetchedAt < RETRY_AFTER_429_MS) {
+    return Promise.resolve({ events: cached.events ?? cached.preview, day, fromCache: true, failed: true })
+  }
+  const key = `${day}|${sports.join(",")}`
+  const existing = inflightFull.get(key)
+  if (existing) return existing
+
+  const promise = (async (): Promise<SportsResult> => {
+    /* the unfiltered call surfaces sports outside the filter list (3 results) */
+    const previewResult = await fetchDayPreview(day)
+    const fresh = cached && !cached.failed && Date.now() - cached.fetchedAt < CACHE_TTL_MS
+    const wanted = sports.filter((s) => !fresh || !covers(cached!, [s]))
+    const bodies = await Promise.all(
+      wanted.map((s) => fetchJson(`eventsday.php?d=${day}&s=${encodeURIComponent(s)}`)),
+    )
+    const anyOk = bodies.some((b) => b !== null) || !previewResult.failed
+    const events = mergeSportEvents([
+      previewResult.events,
+      ...(cached?.events ? [cached.events] : []),
+      ...bodies.map(parseList),
+    ])
+    writeDay(day, {
+      fetchedAt: Date.now(),
+      failed: !anyOk,
+      events: anyOk ? events : (cached?.events ?? null),
+      preview: previewResult.events.length > 0 ? previewResult.events : (cached?.preview ?? []),
+      sports: anyOk
+        ? [...new Set([...(cached?.sports ?? []), ...wanted])]
+        : (cached?.sports ?? null),
+    })
+    if (anyOk) track("sports_loaded", {})
+    return { events, day, fromCache: false, failed: !anyOk }
+  })()
+  inflightFull.set(key, promise)
+  promise.finally(() => inflightFull.delete(key))
+  return promise
+}
+
+/** Today's full multi-sport list (used by the sidebar). */
 export async function fetchTodayEvents(force = false): Promise<SportsResult> {
   return fetchDayEvents(dayKey(new Date()), force)
 }

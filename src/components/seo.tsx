@@ -17,7 +17,7 @@ export function Seo() {
       : pathname === "/sports" ? "Sports — live schedule | Zepvi"
       : pathname === "/favourites" ? "Your favourites | Zepvi" : "Page not found | Zepvi"
     const description = channel ? `Watch ${channel.name} live on Zepvi. Stream availability depends on the broadcaster.`
-      : pathname === "/sports" ? "Live sports schedule by day: fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB."
+      : pathname === "/sports" ? "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB."
       : "Live TV. Less noise. Your channels, worldwide."
     document.title = title
     const set = (selector: string, attribute: string, value: string) => document.querySelector(selector)?.setAttribute(attribute, value)

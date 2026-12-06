@@ -8,7 +8,7 @@ Zepvi does not host, own, or retransmit any streams. Playback URLs come from the
 
 - [Home](https://zepvi.vercel.app/): country-aware channel picks and movie spotlight
 - [Browse channels](https://zepvi.vercel.app/browse): search and filter the full channel catalog by country and category (`/browse?q=`, `?country=`, `?category=`)
-- [Sports](https://zepvi.vercel.app/sports): live sports schedule by day — fixtures, scores and times with one-click channel search
+- [Sports](https://zepvi.vercel.app/sports): live multi-sport schedule by day or week — fixtures, scores and times with one-click channel search
 - [Terms and Conditions](https://zepvi.vercel.app/terms.html): acceptable use and rights information
 - [Privacy Policy](https://zepvi.vercel.app/privacy.html): data handling — country lookup via IP, on-device preferences, cookieless analytics
 - [Cookies and Local Storage](https://zepvi.vercel.app/cookies.html): exact storage inventory
