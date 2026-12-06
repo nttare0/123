@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict"
 
-import { dayKey, formatKickoff, parseEvent, shiftDay } from "../src/lib/sports"
+import { dayKey, formatKickoff, mergeSportEvents, parseEvent, shiftDay, weekDays, type SportsEvent } from "../src/lib/sports"
 
 const REAL_EVENT = {
   idEvent: "2475511",
@@ -61,6 +61,29 @@ function main() {
   assert.equal(shiftDay("2027-01-01", -1), "2026-12-31")
   assert.equal(shiftDay("2026-03-01", -1), "2026-02-28")
   assert.equal(shiftDay("2026-11-15", 0), "2026-11-15")
+
+  // week view: Monday→Sunday containing the anchor day (2026-11-15 is a Sunday)
+  assert.deepEqual(weekDays("2026-11-15"), [
+    "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12",
+    "2026-11-13", "2026-11-14", "2026-11-15",
+  ])
+  assert.deepEqual(weekDays("2026-11-11")[0], "2026-11-09") // Wednesday → same week
+  assert.equal(weekDays("2026-11-16")[0], "2026-11-16") // Monday starts its own week
+  assert.equal(weekDays("2026-12-31").length, 7)
+  assert.equal(weekDays("2026-01-01")[6], "2026-01-04") // year boundary
+
+  // merge: dedupe by id, sort by kickoff (nulls last)
+  const mk = (id: string, ts: number | null, sport: string): SportsEvent => ({
+    id, sport, league: "L", leagueBadge: null, title: id, home: null, away: null,
+    startTs: ts, status: "NS", homeScore: null, awayScore: null, video: null,
+  })
+  const merged = mergeSportEvents([
+    [mk("a", 300, "Soccer"), mk("b", 100, "Basketball")],
+    [mk("b", 100, "Basketball"), mk("c", null, "Tennis")],
+    [mk("d", 200, "Soccer")],
+  ])
+  assert.deepEqual(merged.map((e) => e.id), ["b", "d", "a", "c"]) // 100, 200, 300, null
+  assert.equal(merged.filter((e) => e.id === "b").length, 1)
 
   // kickoff formatting: always HH:MM-ish or the em dash fallback
   assert.equal(formatKickoff(null), "—")
