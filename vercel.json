@@ -1,6 +1,13 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/sport",
+      "destination": "/sports",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/browse",
@@ -16,6 +23,10 @@
     },
     {
       "source": "/watch/:channelId",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ],
