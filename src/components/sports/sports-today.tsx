@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, RefreshCw, Trophy } from "lucide-react"
+import { ArrowUpRight, ChevronRight, RefreshCw, Trophy } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { Skeleton } from "@/components/ui/skeleton"
@@ -31,15 +31,8 @@ export function SportsToday() {
   return (
     <div className="mx-2 rounded-xl border border-sidebar-border/70 bg-background/40 p-3 group-data-[collapsible=icon]:hidden">
       <p className="mb-2 flex items-center gap-1.5 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
-        <Trophy className="size-3" />
-        <Link to="/sports" className="hover:text-foreground hover:underline">
-          Sports today
-        </Link>
-        {events.length > 0 ? (
-          <Link to="/sports" className="ml-auto flex items-center gap-0.5 font-normal tabular-nums hover:text-foreground">
-            {events.length} <ArrowUpRight className="size-3" />
-          </Link>
-        ) : null}
+        <Trophy className="size-3" /> Sports today
+        {events.length > 0 ? <span className="ml-auto font-normal tabular-nums">{events.length}</span> : null}
       </p>
 
       {loading ? (
@@ -89,6 +82,13 @@ export function SportsToday() {
           ) : null}
         </>
       )}
+
+      <Link
+        to="/sports"
+        className="mt-2.5 flex items-center justify-between rounded-md border border-sidebar-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-sidebar-accent/60"
+      >
+        See all sports <ChevronRight className="size-3.5" />
+      </Link>
 
       <div
         className={cn(
