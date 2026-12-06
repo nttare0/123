@@ -1,12 +1,12 @@
 import { track } from "@vercel/analytics/react"
 
 /**
- * Live sports schedule in the sidebar, fetched client-side from TheSportsDB's
- * free v1 API (documented free key `123`, 30 req/min).
+ * Live sports schedule, fetched client-side from TheSportsDB's free v1 API
+ * (documented free key `123`, 30 req/min).
  * https://www.thesportsdb.com/free_sports_api
  *
  * Rate-limit etiquette follows the API-Football guide the user linked:
- * cache aggressively, respect 429, back off progressively.
+ * cache aggressively per day, respect 429, back off progressively.
  * https://www.api-football.com/news/post/how-ratelimit-works
  */
 
@@ -26,17 +26,21 @@ export interface SportsEvent {
   video: string | null
 }
 
-interface CacheShape {
-  day: string
+interface DayCache {
   fetchedAt: number
   failed: boolean
   events: SportsEvent[]
 }
 
+interface CacheShape {
+  days: Record<string, DayCache>
+}
+
 const API_BASE = "https://www.thesportsdb.com/api/v1/json/123"
 const CACHE_KEY = "live-tv-hub:sports"
-const CACHE_TTL_MS = 30 * 60 * 1000 // refetch at most twice an hour
+const CACHE_TTL_MS = 30 * 60 * 1000 // refetch at most twice an hour per day
 const RETRY_AFTER_429_MS = 60 * 60 * 1000 // back off a full hour on 429
+const MAX_CACHED_DAYS = 14
 
 /** Local calendar day key (the schedule is per-day). */
 export function dayKey(d: Date): string {
@@ -44,6 +48,12 @@ export function dayKey(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, "0")
   const day = String(d.getDate()).padStart(2, "0")
   return `${y}-${m}-${day}`
+}
+
+/** Calendar arithmetic on a day key ("2026-11-30", +1) → "2026-12-01". */
+export function shiftDay(day: string, delta: number): string {
+  const [y, m, d] = day.split("-").map(Number)
+  return dayKey(new Date(y, m - 1, d + delta))
 }
 
 /** Parse one raw TheSportsDB event (shape verified against the live API). */
@@ -94,42 +104,51 @@ export interface SportsResult {
   failed: boolean
 }
 
-function readCache(): CacheShape | null {
+function readCache(): CacheShape {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
-    return raw ? (JSON.parse(raw) as CacheShape) : null
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CacheShape>
+      return { days: parsed.days ?? {} }
+    }
   } catch {
-    return null
+    /* corrupt or unavailable storage — start fresh */
   }
+  return { days: {} }
 }
 
-function writeCache(cache: CacheShape) {
+function writeDay(day: string, entry: DayCache) {
   try {
+    const cache = readCache()
+    cache.days[day] = entry
+    /* keep the cache bounded: drop the oldest days beyond the cap */
+    const keys = Object.keys(cache.days)
+    if (keys.length > MAX_CACHED_DAYS) {
+      keys
+        .sort((a, b) => cache.days[a].fetchedAt - cache.days[b].fetchedAt)
+        .slice(0, keys.length - MAX_CACHED_DAYS)
+        .forEach((k) => delete cache.days[k])
+    }
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
   } catch {
     /* storage full — we simply refetch next time */
   }
 }
 
-function markFailure(day: string, events: SportsEvent[]) {
-  writeCache({ day, fetchedAt: Date.now(), failed: true, events })
-}
-
 /**
- * Today's events for the viewer's local day. Served from cache when fresh;
- * on network failure or 429 the last known list is returned with `failed`,
- * and the API is not called again until the back-off window passes.
- * Pass `force` to ignore cache/back-off (manual retry button).
+ * Events for one local day. Served from cache when fresh; on network failure
+ * or 429 the last known list is returned with `failed`, and the API is not
+ * called again until the back-off window passes. `force` ignores both.
  */
-export async function fetchTodayEvents(force = false): Promise<SportsResult> {
-  const day = dayKey(new Date())
+export async function fetchDayEvents(day: string, force = false): Promise<SportsResult> {
   const cache = readCache()
+  const entry = cache.days[day]
 
-  if (!force && cache && cache.day === day && !cache.failed && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
-    return { events: cache.events, day, fromCache: true, failed: false }
+  if (!force && entry && !entry.failed && Date.now() - entry.fetchedAt < CACHE_TTL_MS) {
+    return { events: entry.events, day, fromCache: true, failed: false }
   }
-  if (!force && cache?.failed && Date.now() - cache.fetchedAt < RETRY_AFTER_429_MS) {
-    return { events: cache.events, day, fromCache: true, failed: true }
+  if (!force && entry?.failed && Date.now() - entry.fetchedAt < RETRY_AFTER_429_MS) {
+    return { events: entry.events, day, fromCache: true, failed: true }
   }
 
   try {
@@ -137,8 +156,8 @@ export async function fetchTodayEvents(force = false): Promise<SportsResult> {
       headers: { Accept: "application/json" },
     })
     if (res.status === 429) {
-      markFailure(day, cache?.events ?? [])
-      return { events: cache?.events ?? [], day, fromCache: true, failed: true }
+      writeDay(day, { fetchedAt: Date.now(), failed: true, events: entry?.events ?? [] })
+      return { events: entry?.events ?? [], day, fromCache: true, failed: true }
     }
     if (!res.ok) throw new Error(`sports ${res.status}`)
     const body = (await res.json()) as { events: Record<string, unknown>[] | null }
@@ -146,11 +165,16 @@ export async function fetchTodayEvents(force = false): Promise<SportsResult> {
       .map(parseEvent)
       .filter((e): e is SportsEvent => e !== null)
       .sort((a, b) => (a.startTs ?? Infinity) - (b.startTs ?? Infinity))
-    writeCache({ day, fetchedAt: Date.now(), failed: false, events })
+    writeDay(day, { fetchedAt: Date.now(), failed: false, events })
     track("sports_loaded", {})
     return { events, day, fromCache: false, failed: false }
   } catch {
-    markFailure(day, cache?.events ?? [])
-    return { events: cache?.events ?? [], day, fromCache: true, failed: true }
+    writeDay(day, { fetchedAt: Date.now(), failed: true, events: entry?.events ?? [] })
+    return { events: entry?.events ?? [], day, fromCache: true, failed: true }
   }
+}
+
+/** Today's events for the viewer's local day (used by the sidebar). */
+export async function fetchTodayEvents(force = false): Promise<SportsResult> {
+  return fetchDayEvents(dayKey(new Date()), force)
 }

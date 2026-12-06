@@ -31,8 +31,15 @@ export function SportsToday() {
   return (
     <div className="mx-2 rounded-xl border border-sidebar-border/70 bg-background/40 p-3 group-data-[collapsible=icon]:hidden">
       <p className="mb-2 flex items-center gap-1.5 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
-        <Trophy className="size-3" /> Sports today
-        {events.length > 0 ? <span className="ml-auto font-normal tabular-nums">{events.length}</span> : null}
+        <Trophy className="size-3" />
+        <Link to="/sports" className="hover:text-foreground hover:underline">
+          Sports today
+        </Link>
+        {events.length > 0 ? (
+          <Link to="/sports" className="ml-auto flex items-center gap-0.5 font-normal tabular-nums hover:text-foreground">
+            {events.length} <ArrowUpRight className="size-3" />
+          </Link>
+        ) : null}
       </p>
 
       {loading ? (

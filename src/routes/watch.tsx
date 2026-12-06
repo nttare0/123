@@ -105,7 +105,8 @@ export function WatchPage() {
   const activeWarnings = activeSource ? sourceWarnings(activeSource) : []
 
   return (
-    <div className="pb-16">
+    <div className="flex min-h-full flex-col lg:flex-row">
+      <div className="min-w-0 flex-1 pb-16">
       {/* theater */}
       <div className="border-b bg-zinc-950 pb-4 dark:bg-black">
         <div className="w-full px-0 sm:px-4 sm:pt-4">
@@ -244,6 +245,7 @@ export function WatchPage() {
             }
           />
         ) : null}
+      </div>
       </div>
 
       <PartyPanel />

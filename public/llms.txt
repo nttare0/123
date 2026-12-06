@@ -8,6 +8,7 @@ Zepvi does not host, own, or retransmit any streams. Playback URLs come from the
 
 - [Home](https://zepvi.vercel.app/): country-aware channel picks and movie spotlight
 - [Browse channels](https://zepvi.vercel.app/browse): search and filter the full channel catalog by country and category (`/browse?q=`, `?country=`, `?category=`)
+- [Sports](https://zepvi.vercel.app/sports): live sports schedule by day — fixtures, scores and times with one-click channel search
 - [Terms and Conditions](https://zepvi.vercel.app/terms.html): acceptable use and rights information
 - [Privacy Policy](https://zepvi.vercel.app/privacy.html): data handling — country lookup via IP, on-device preferences, cookieless analytics
 - [Cookies and Local Storage](https://zepvi.vercel.app/cookies.html): exact storage inventory
@@ -15,6 +16,9 @@ Zepvi does not host, own, or retransmit any streams. Playback URLs come from the
 ## Details
 
 - Channel metadata: iptv-org (https://github.com/iptv-org/iptv), CC0-licensed catalog data
+- Sports schedule data: TheSportsDB (https://www.thesportsdb.com/free_sports_api), fetched client-side from its free API; football data links to API-Football (https://www.api-football.com)
 - Movie spotlight metadata: Cinemeta (community Stremio addon), used read-only for discovery; not a playback source
+- Watch parties are direct browser-to-browser (WebRTC): chat and membership are never stored on the site; connection setup uses the public PeerJS broker
+- UI notification sound: cuelume by Daniel Belyi (https://github.com/danielwh2/cuelume), MIT
 - No accounts, no uploads, no user-generated content
 - Contact: nttare0@gmail.com

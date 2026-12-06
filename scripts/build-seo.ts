@@ -10,3 +10,13 @@ const browse = html
   .replace(/(<meta name="twitter:title" content=")[^"]*/, "$1Browse live TV channels | Zepvi")
 await mkdir("dist/browse", { recursive: true })
 await writeFile("dist/browse/index.html", browse)
+
+// And the Sports schedule page.
+const sports = html
+  .replace(/<title>.*?<\/title>/, "<title>Sports — live schedule | Zepvi</title>")
+  .replace(/(<meta property="og:title" content=")[^"]*/, "$1Sports — live schedule | Zepvi")
+  .replace(/(<link rel="canonical" href=")[^"]*/, "$1https://zepvi.vercel.app/sports")
+  .replace(/(<meta property="og:url" content=")[^"]*/, "$1https://zepvi.vercel.app/sports")
+  .replace(/(<meta name="twitter:title" content=")[^"]*/, "$1Sports — live schedule | Zepvi")
+await mkdir("dist/sports", { recursive: true })
+await writeFile("dist/sports/index.html", sports)
