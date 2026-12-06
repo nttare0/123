@@ -1,0 +1,75 @@
+/**
+ * Image URL shrinking + source-stats fallbacks (no network needed).
+ */
+import assert from "node:assert/strict"
+
+import { isPlayable, sourceStats } from "../src/lib/collections"
+import type { Channel } from "../src/lib/iptv/types"
+import { shrunkLogo } from "../src/lib/format"
+
+// --- shrunkLogo -----------------------------------------------------------
+
+// imgur: attach the 320px thumbnail suffix.
+assert.equal(
+  shrunkLogo("https://i.imgur.com/R7FCaB5.png"),
+  "https://i.imgur.com/R7FCaB5m.png",
+)
+assert.equal(
+  shrunkLogo("https://i.imgur.com/8mAJuut.jpeg"),
+  "https://i.imgur.com/8mAJuutm.jpeg",
+)
+
+// wikimedia thumbs: cap big rasterisations at 256px.
+assert.equal(
+  shrunkLogo("https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/AXN_logo.svg/960px-AXN_logo.svg.png"),
+  "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/AXN_logo.svg/256px-AXN_logo.svg.png",
+)
+
+// Already-small thumbs and non-thumb URLs pass through untouched.
+assert.equal(
+  shrunkLogo("https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/X.png/128px-X.png"),
+  "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/X.png/128px-X.png",
+)
+assert.equal(
+  shrunkLogo("https://upload.wikimedia.org/wikipedia/commons/2/29/WFTV_logo.svg"),
+  "https://upload.wikimedia.org/wikipedia/commons/2/29/WFTV_logo.svg",
+)
+
+// Unknown hosts and empties are safe.
+assert.equal(shrunkLogo("https://static.example.com/logo.png"), "https://static.example.com/logo.png")
+assert.equal(shrunkLogo(undefined), undefined)
+
+// --- sourceStats fallbacks ------------------------------------------------
+
+const channel = (sources: Channel["sources"], srcStats?: Channel["srcStats"]): Channel => ({
+  id: "x.xx",
+  name: "X",
+  country: "XX",
+  categories: [],
+  languages: [],
+  sources,
+  srcStats,
+})
+
+// Precomputed stats win (light catalog before streams.json merges).
+const precomputed = channel(
+  [],
+  { count: 4, topQuality: "1080p", hasHttps: true, clean: true },
+)
+assert.deepEqual(sourceStats(precomputed), { count: 4, topQuality: "1080p", hasHttps: true, clean: true })
+assert.equal(isPlayable(precomputed), true)
+
+// Without them, derive from the sources themselves (tests, full catalog).
+const derived = channel([
+  { url: "https://a.example/live.m3u8", quality: "720p" },
+  { url: "http://b.example/live.m3u8", referrer: true },
+])
+assert.equal(sourceStats(derived).count, 2)
+assert.equal(sourceStats(derived).topQuality, "720p")
+assert.equal(sourceStats(derived).hasHttps, true)
+assert.equal(isPlayable(derived), true)
+
+const headersOnly = channel([{ url: "https://a.example/live.m3u8", userAgent: true }])
+assert.equal(isPlayable(headersOnly), false)
+
+console.log("test-images: ok")

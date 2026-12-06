@@ -1,5 +1,14 @@
 import * as React from "react"
-import Hls, { ErrorTypes, Events, type HlsConfig } from "hls.js"
+import type HlsT from "hls.js"
+import type { HlsConfig } from "hls.js"
+
+type HlsModule = typeof import("hls.js")
+let hlsModulePromise: Promise<HlsModule> | null = null
+
+/** hls.js is only needed once a stream actually plays — keep it out of the first load. */
+function loadHlsModule(): Promise<HlsModule> {
+  return (hlsModulePromise ??= import("hls.js"))
+}
 
 export type PlayerStatus = "idle" | "loading" | "buffering" | "playing" | "paused" | "error"
 
@@ -51,7 +60,7 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
   const [blockedByPolicy, setBlockedByPolicy] = React.useState(false)
   const [nonce, setNonce] = React.useState(0)
 
-  const hlsRef = React.useRef<Hls | null>(null)
+  const hlsRef = React.useRef<HlsT | null>(null)
   const recoveryRef = React.useRef({ network: 0, media: 0 })
   const fatalRef = React.useRef(false)
   const onFatalRef = React.useRef(onFatal)
@@ -105,7 +114,11 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
     setMutedByPolicy(false)
     setBlockedByPolicy(false)
 
-    let hls: Hls | null = null
+    let hls: HlsT | null = null
+    let disposed = false
+
+    void loadHlsModule().then(({ default: Hls, ErrorTypes, Events }) => {
+    if (disposed) return
 
     if (Hls.isSupported()) {
       setIsNative(false)
@@ -186,10 +199,11 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
         title: "HLS is not supported in this browser",
         detail: "Try Chrome, Edge, Firefox or Safari to watch live streams.",
       })
-      return
     }
+    })
 
     return () => {
+      disposed = true
       if (hls) {
         hls.destroy()
         if (hlsRef.current === hls) hlsRef.current = null

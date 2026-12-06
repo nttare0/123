@@ -129,6 +129,19 @@ export interface Channel {
   website?: string
   network?: string
   sources: StreamSource[]
+  /**
+   * Precomputed source facts for ranking. Present in the light catalog so
+   * search scores work before the lazy streams file has loaded.
+   */
+  srcStats?: SourceStats
+}
+
+/** Compact summary of a channel's streams, computed at data-sync time. */
+export interface SourceStats {
+  count: number
+  topQuality?: string
+  hasHttps: boolean
+  clean: boolean
 }
 
 export interface Catalog {
