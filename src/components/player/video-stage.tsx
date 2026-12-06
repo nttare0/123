@@ -3,6 +3,7 @@ import * as React from "react"
 import { usePlayer } from "@/components/player/player-context"
 import { PlayerControls } from "@/components/player/player-controls"
 import { PlayerOverlay } from "@/components/player/player-overlay"
+import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
 
 interface Rect {
@@ -12,6 +13,9 @@ interface Rect {
   height: number
 }
 
+/** Keep at least this much of the mini player on-screen while dragging. */
+const EDGE_PAD = 8
+
 function dockRect(): Rect {
   const vw = window.innerWidth
   const vh = window.innerHeight
@@ -20,6 +24,13 @@ function dockRect(): Rect {
   const height = Math.round((width * 9) / 16)
   const pad = narrow ? 8 : 16
   return { top: vh - height - pad, left: vw - width - pad, width, height }
+}
+
+function clampToViewport(pos: { top: number; left: number }, width: number, height: number) {
+  return {
+    top: Math.min(Math.max(pos.top, EDGE_PAD), Math.max(EDGE_PAD, window.innerHeight - height - EDGE_PAD)),
+    left: Math.min(Math.max(pos.left, EDGE_PAD), Math.max(EDGE_PAD, window.innerWidth - width - EDGE_PAD)),
+  }
 }
 
 /**
@@ -35,10 +46,18 @@ function dockRect(): Rect {
  */
 export function VideoStage() {
   const { channel, mode, anchor, stageRef, videoRef, status } = usePlayer()
+  const setSettings = useSettings((s) => s.set)
   const [rect, setRect] = React.useState<Rect | null>(null)
   const [effective, setEffective] = React.useState<"hidden" | "theater" | "mini">("hidden")
   const [hovering, setHovering] = React.useState(false)
   const [idle, setIdle] = React.useState(false)
+  const [dragging, setDragging] = React.useState(false)
+
+  /** The viewer's parked position (null = default dock). Mirrors the settings store. */
+  const miniPosRef = React.useRef<{ top: number; left: number } | null>(
+    useSettings.getState().miniPlayerPos,
+  )
+  const dragRef = React.useRef<{ id: number; dx: number; dy: number } | null>(null)
 
   React.useLayoutEffect(() => {
     if (!channel) {
@@ -65,7 +84,9 @@ export function VideoStage() {
       }
 
       setEffective("mini")
-      setRect(dockRect())
+      const base = dockRect()
+      const custom = miniPosRef.current
+      setRect(custom ? { ...base, ...clampToViewport(custom, base.width, base.height) } : base)
     }
 
     const schedule = () => {
@@ -100,12 +121,106 @@ export function VideoStage() {
 
   const wake = React.useCallback(() => setIdle(false), [])
 
+  /* --- mini-player repositioning --------------------------------------- */
+  const park = React.useCallback(
+    (pos: { top: number; left: number } | null) => {
+      miniPosRef.current = pos
+      setSettings({ miniPlayerPos: pos })
+    },
+    [setSettings],
+  )
+
+  const onPointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (effective !== "mini" || !rect) return
+      if (e.pointerType === "mouse" && e.button !== 0) return
+      // Controls keep their own pointer handling — drag only from the surface.
+      if ((e.target as HTMLElement).closest("button, a, input, [role='slider'], [data-no-drag]")) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      dragRef.current = { id: e.pointerId, dx: e.clientX - rect.left, dy: e.clientY - rect.top }
+      setDragging(true)
+    },
+    [effective, rect],
+  )
+
+  const onPointerMove = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      wake()
+      const d = dragRef.current
+      if (!d || d.id !== e.pointerId || !rect) return
+      const next = clampToViewport(
+        { top: e.clientY - d.dy, left: e.clientX - d.dx },
+        rect.width,
+        rect.height,
+      )
+      miniPosRef.current = next
+      setRect({ ...rect, ...next })
+    },
+    [rect, wake],
+  )
+
+  const onPointerUp = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const d = dragRef.current
+      if (!d || d.id !== e.pointerId) return
+      dragRef.current = null
+      setDragging(false)
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+      park(miniPosRef.current)
+    },
+    [park],
+  )
+
+  const onKeyDown = React.useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (effective !== "mini" || !rect) return
+      if (e.key === "Home") {
+        // Reset to the default dock.
+        setRect(dockRect())
+        park(null)
+        e.preventDefault()
+        return
+      }
+      const step = e.shiftKey ? 96 : 24
+      const deltas: Record<string, [number, number]> = {
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+      }
+      const delta = deltas[e.key]
+      if (!delta) return
+      e.preventDefault()
+      const next = clampToViewport(
+        { top: rect.top + delta[1], left: rect.left + delta[0] },
+        rect.width,
+        rect.height,
+      )
+      miniPosRef.current = next
+      setRect({ ...rect, ...next })
+      park(next)
+    },
+    [effective, park, rect],
+  )
+
   return (
     <div
       ref={stageRef}
       data-player-stage=""
       data-mode={effective}
-      onPointerMove={wake}
+      data-dragging={dragging || undefined}
+      tabIndex={effective === "mini" ? 0 : -1}
+      aria-label={
+        effective === "mini"
+          ? "Mini player. Drag or press arrow keys to reposition; Home resets."
+          : undefined
+      }
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={onKeyDown}
+      onDragStart={(e) => e.preventDefault()}
       onPointerEnter={() => setHovering(true)}
       onPointerLeave={() => setHovering(false)}
       className={cn(
@@ -113,7 +228,8 @@ export function VideoStage() {
         effective === "hidden" && "pointer-events-none opacity-0",
         effective === "theater" && "rounded-xl ring-1 ring-border/60 shadow-2xl",
         effective === "mini" &&
-          "rounded-xl ring-1 ring-border/70 shadow-2xl transition-[top,left,width,height,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "rounded-xl ring-1 ring-border/70 shadow-2xl touch-none cursor-grab transition-[top,left,width,height,opacity] duration-300 ease-out motion-reduce:transition-none",
+        dragging && "cursor-grabbing transition-none",
         idle && effective === "theater" && "cursor-none",
       )}
       style={

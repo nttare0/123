@@ -30,6 +30,40 @@ export function Seo() {
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.append(robots) }
     robots.content = pathname === "/" || (pathname === "/browse" && !search) ? "index,follow" : "noindex,follow"
+
+    // Route-level structured data (schema.org) so search engines and
+    // AI assistants understand what each page is.
+    const origin = "https://zepvi.vercel.app"
+    const ld = pathname === "/"
+      ? { "@context": "https://schema.org", "@graph": [
+          { "@type": "WebSite", name: "Zepvi", url: `${origin}/`, description: "Live TV. Less noise. Your channels, worldwide.", inLanguage: "en",
+            potentialAction: { "@type": "SearchAction", target: `${origin}/browse?q={search_term_string}`, "query-input": "required name=search_term_string" } },
+          { "@type": "WebApplication", name: "Zepvi", url: `${origin}/`, applicationCategory: "EntertainmentApplication", operatingSystem: "Web", isAccessibleForFree: true },
+        ] }
+      : pathname === "/browse"
+        ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Browse live TV channels", url: `${origin}/browse`,
+            isPartOf: { "@type": "WebSite", name: "Zepvi", url: `${origin}/` } }
+        : channel
+          ? { "@context": "https://schema.org", "@type": "WebPage", name: `${channel.name} — Watch live | Zepvi`, url: canonical,
+              about: { "@type": "BroadcastChannel", name: channel.name, description: `Watch ${channel.name} live through Zepvi's public channel catalog.` },
+              breadcrumb: { "@type": "BreadcrumbList", itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: `${origin}/` },
+                { "@type": "ListItem", position: 2, name: "Browse", item: `${origin}/browse` },
+                { "@type": "ListItem", position: 3, name: channel.name },
+              ] } }
+          : null
+    let ldScript = document.querySelector<HTMLScriptElement>("script[data-route-ld]")
+    if (ld) {
+      if (!ldScript) {
+        ldScript = document.createElement("script")
+        ldScript.type = "application/ld+json"
+        ldScript.setAttribute("data-route-ld", "")
+        document.head.append(ldScript)
+      }
+      ldScript.textContent = JSON.stringify(ld)
+    } else {
+      ldScript?.remove()
+    }
   }, [pathname, search, getChannel])
   return null
 }

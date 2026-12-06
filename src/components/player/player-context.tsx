@@ -2,6 +2,8 @@ import * as React from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
+import { track } from "@vercel/analytics/react"
+
 import {
   useHls,
   type PlayerError,
@@ -143,7 +145,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       triedRef.current.add(safeIndex)
 
       const next = sources.findIndex((_, i) => !triedRef.current.has(i))
-      const giveUp = (error: PlayerError) => reportRef.current(error)
+      const giveUp = (error: PlayerError) => {
+        track("playback_gave_up", { reason: reason.kind, source: safeIndex + 1, total: sources.length })
+        reportRef.current(error)
+      }
 
       if (!settings.autoFailover) {
         giveUp(reason)
@@ -178,6 +183,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           description: speed ? `${channel.name} · ${speed}` : channel.name,
           duration: 4000,
         })
+        track("source_failover", { from: safeIndex + 1, to: next + 1, reason: reason.kind })
         setSourceIndex(next)
       })
     },
@@ -192,6 +198,23 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   })
   reportRef.current = hls.reportFatal
   statusRef.current = hls.status
+
+  /* --- analytics ------------------------------------------------------ */
+  // Count actual playback (not just opens) once per channel, and surface
+  // autoplay-policy mutes/blocks so audio regressions are visible in prod.
+  const watchedRef = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (hls.status === "playing" && channel && watchedRef.current !== channel.id) {
+      watchedRef.current = channel.id
+      track("channel_watch", { id: channel.id })
+    }
+  }, [channel, hls.status])
+  React.useEffect(() => {
+    if (hls.mutedByPolicy) track("autoplay_muted", {})
+  }, [hls.mutedByPolicy])
+  React.useEffect(() => {
+    if (hls.blockedByPolicy) track("autoplay_blocked", {})
+  }, [hls.blockedByPolicy])
 
   /* --- dead-source watchdog ------------------------------------------- */
   // Sources that "connect" but never produce video fail without ever raising
@@ -252,19 +275,37 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [channelId, hls.mutedByPolicy, settings.muted, settings.volume, sourceIndex])
 
   const setVolume = React.useCallback(
-    (value: number) =>
-      setSettings({ volume: Math.min(1, Math.max(0, value)), muted: value === 0 }),
-    [setSettings],
+    (value: number) => {
+      const v = Math.min(1, Math.max(0, value))
+      if (v > 0) hls.clearPolicyMute()
+      setSettings({ volume: v, muted: v === 0 })
+    },
+    [hls.clearPolicyMute, setSettings],
   )
-  const toggleMute = React.useCallback(
-    () => setSettings({ muted: !settings.muted }),
-    [setSettings, settings.muted],
-  )
+  const toggleMute = React.useCallback(() => {
+    const video = videoRef.current
+    if (settings.muted || hls.mutedByPolicy) {
+      // Clear the policy mute first so the apply-effect can't re-mute us.
+      hls.clearPolicyMute()
+      setSettings({ muted: false, volume: settings.volume || 0.8 })
+      if (video) {
+        video.muted = false
+        if (video.paused) video.play()?.catch(() => undefined)
+      }
+    } else {
+      setSettings({ muted: true })
+      if (video) video.muted = true
+    }
+  }, [hls.clearPolicyMute, hls.mutedByPolicy, setSettings, settings.muted, settings.volume, videoRef])
   const unmute = React.useCallback(() => {
     const video = videoRef.current
-    if (video) video.muted = false
+    hls.clearPolicyMute()
     setSettings({ muted: false, volume: settings.volume || 0.8 })
-  }, [setSettings, settings.volume])
+    if (video) {
+      video.muted = false
+      if (video.paused) video.play()?.catch(() => undefined)
+    }
+  }, [hls.clearPolicyMute, setSettings, settings.volume, videoRef])
 
   /* --- fullscreen ----------------------------------------------------- */
   const toggleFullscreen = React.useCallback(() => {
