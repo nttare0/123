@@ -18,7 +18,12 @@ export function BrowsePage() {
   const [params, setParams] = useSearchParams()
 
   const query = params.get("q") ?? ""
-  const country = params.get("country") ?? ""
+  // Hand-edited URLs can name a country that does not exist ("country=ZZ");
+  // degrade to all countries instead of filtering everything away.
+  const country = React.useMemo(() => {
+    const raw = params.get("country") ?? ""
+    return raw && meta.countries.some((c) => c.code === raw) ? raw : ""
+  }, [meta.countries, params])
   const category = params.get("category") ?? ""
   const [draft, setDraft] = React.useState(query)
 
