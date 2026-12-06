@@ -1,6 +1,8 @@
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
+import { track } from "@vercel/analytics/react"
+
 export interface RecentEntry {
   id: string
   at: number
@@ -21,15 +23,16 @@ const MAX_RECENTS = 40
 
 export const useLibrary = create<LibraryState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       favorites: [],
       recents: [],
-      toggleFavorite: (id) =>
+      toggleFavorite: (id) => {
+        const adding = !get().favorites.includes(id)
+        track("favourite_toggled", { id, action: adding ? "add" : "remove" })
         set((state) => ({
-          favorites: state.favorites.includes(id)
-            ? state.favorites.filter((f) => f !== id)
-            : [id, ...state.favorites],
-        })),
+          favorites: adding ? [id, ...state.favorites] : state.favorites.filter((f) => f !== id),
+        }))
+      },
       clearFavorites: () => set({ favorites: [] }),
       addRecent: (id) =>
         set((state) => ({

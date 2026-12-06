@@ -2,6 +2,8 @@ import * as React from "react"
 import { Search, X } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 
+import { track } from "@vercel/analytics/react"
+
 import { ChannelGrid } from "@/components/channel/channel-grid"
 import { CountryPicker } from "@/components/country-picker"
 import { Button } from "@/components/ui/button"
@@ -21,6 +23,12 @@ export function BrowsePage() {
   const [draft, setDraft] = React.useState(query)
 
   React.useEffect(() => setDraft(query), [query])
+
+  // Count searches without the term itself — the privacy policy promises
+  // search text never leaves the browser.
+  React.useEffect(() => {
+    if (query) track("search_used", { country, category })
+  }, [category, country, query])
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params)

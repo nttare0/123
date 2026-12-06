@@ -12,6 +12,8 @@ export interface SettingsState {
   hideHeaderOnly: boolean
   volume: number
   muted: boolean
+  /** Where the viewer last parked the mini player (null = default dock). */
+  miniPlayerPos: { top: number; left: number } | null
   set: (patch: Partial<SettingsState>) => void
 }
 
@@ -22,6 +24,7 @@ const DEFAULTS = {
   hideHeaderOnly: true,
   volume: 1,
   muted: false,
+  miniPlayerPos: null,
 }
 
 const KEYS = Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]

@@ -1,0 +1,20 @@
+# Zepvi
+
+> Free live TV from around the world. Zepvi is a browser app for discovering and playing publicly listed live TV channels indexed by the independent iptv-org community. "Live TV. Less noise. Your channels, worldwide."
+
+Zepvi does not host, own, or retransmit any streams. Playback URLs come from the iptv-org public catalog and are fetched directly by the viewer's browser from the broadcasters' own servers. Availability depends entirely on the broadcaster.
+
+## Key pages
+
+- [Home](https://zepvi.vercel.app/): country-aware channel picks and movie spotlight
+- [Browse channels](https://zepvi.vercel.app/browse): search and filter the full channel catalog by country and category (`/browse?q=`, `?country=`, `?category=`)
+- [Terms and Conditions](https://zepvi.vercel.app/terms.html): acceptable use and rights information
+- [Privacy Policy](https://zepvi.vercel.app/privacy.html): data handling — country lookup via IP, on-device preferences, cookieless analytics
+- [Cookies and Local Storage](https://zepvi.vercel.app/cookies.html): exact storage inventory
+
+## Details
+
+- Channel metadata: iptv-org (https://github.com/iptv-org/iptv), CC0-licensed catalog data
+- Movie spotlight metadata: Cinemeta (community Stremio addon), used read-only for discovery; not a playback source
+- No accounts, no uploads, no user-generated content
+- Contact: nttare0@gmail.com

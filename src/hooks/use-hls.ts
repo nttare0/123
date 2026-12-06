@@ -68,8 +68,10 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
   const attemptPlay = React.useCallback(() => {
     const video = videoRef.current
     if (!video || !autoPlay) return
-    video.play()?.catch(() => {
-      // Browsers only allow muted autoplay without a gesture — retry, then say so.
+    video.play()?.catch((err: unknown) => {
+      // Only the autoplay policy justifies a muted retry. An AbortError means a
+      // newer load took over (source switch) — muting here is what killed audio.
+      if (!(err instanceof DOMException && err.name === "NotAllowedError")) return
       video.muted = true
       video
         .play()
@@ -77,6 +79,12 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
         .catch(() => setBlockedByPolicy(true))
     })
   }, [autoPlay, videoRef])
+
+  /** User asked for sound: forget the policy mute so the UI and element agree. */
+  const clearPolicyMute = React.useCallback(() => {
+    setMutedByPolicy(false)
+    setBlockedByPolicy(false)
+  }, [])
 
   React.useEffect(() => {
     const video = videoRef.current
@@ -262,6 +270,7 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
     isNative,
     mutedByPolicy,
     blockedByPolicy,
+    clearPolicyMute,
     retry,
     reportFatal,
   }

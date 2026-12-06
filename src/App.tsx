@@ -1,4 +1,5 @@
 import { Analytics } from "@vercel/analytics/react"
+import { SpeedInsights } from "@vercel/speed-insights/react"
 import { ThemeProvider } from "next-themes"
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 
@@ -62,6 +63,7 @@ export default function App() {
           url.hash = ""
           return { ...event, url: url.toString() }
         }} />
+        <SpeedInsights />
       </TooltipProvider>
     </ThemeProvider>
   )
