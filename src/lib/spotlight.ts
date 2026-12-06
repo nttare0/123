@@ -7,7 +7,7 @@ export interface SpotlightItem {
   image: string
   url: string
   description?: string
-  kind: "Movie"
+  kind: "Movie" | "Anime"
 }
 
 function imageUrl(value: unknown): string | null {
@@ -52,6 +52,85 @@ export function loadSpotlight(): Promise<SpotlightItem[]> {
     return items
   }).finally(() => { pending = undefined })
   return pending
+}
+
+/**
+ * Trending anime from Kitsu's free public API (no key), parsed to the same
+ * shape as movies. NSFW entries are dropped. Shape verified live against
+ * https://kitsu.io/api/edge/trending/anime.
+ */
+export function normalizeAnime(data: unknown): SpotlightItem[] {
+  const rows = (data as { data?: unknown } | null)?.data
+  if (!Array.isArray(rows)) return []
+  const seen = new Set<string>()
+  return rows.flatMap((row): SpotlightItem[] => {
+    const entry = row as { id?: unknown; attributes?: Record<string, unknown> }
+    const attrs = entry?.attributes
+    if (!attrs || typeof attrs !== "object") return []
+    const id = typeof entry.id === "string" ? entry.id : ""
+    const titles = (attrs.titles ?? {}) as Record<string, unknown>
+    const title =
+      (typeof attrs.canonicalTitle === "string" && attrs.canonicalTitle.trim()) ||
+      (typeof titles.en === "string" && titles.en.trim()) ||
+      ""
+    const slug = typeof attrs.slug === "string" ? attrs.slug : ""
+    const posters = (attrs.posterImage ?? {}) as Record<string, unknown>
+    const image = imageUrl(posters.large) ?? imageUrl(posters.medium) ?? imageUrl(posters.original)
+    if (!id || seen.has(id) || !title || !slug || !image || attrs.nsfw === true) return []
+    seen.add(id)
+    const year = Number(String(attrs.startDate ?? "").match(/^\d{4}/)?.[0]) || undefined
+    const raw = typeof attrs.description === "string" ? attrs.description
+      : typeof attrs.synopsis === "string" ? attrs.synopsis : ""
+    return [{
+      id: `kitsu-${id}`, title, year, image,
+      url: `https://kitsu.io/anime/${encodeURIComponent(slug)}/`,
+      description: raw ? raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : undefined,
+      kind: "Anime",
+    }]
+  })
+}
+
+/** Fisher-Yates shuffle — the spotlight order should never repeat predictably. */
+export function shuffleItems<T>(items: T[], random: () => number = Math.random): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const swap = out[i]
+    out[i] = out[j]
+    out[j] = swap
+  }
+  return out
+}
+
+/** Mix movies and anime into one auto-ordered rotation (either can come first). */
+export function mixSpotlight(
+  movies: SpotlightItem[],
+  anime: SpotlightItem[],
+  random: () => number = Math.random,
+): SpotlightItem[] {
+  return shuffleItems([...movies, ...anime], random)
+}
+
+/* --- trending anime loader (same cache discipline as movies) ------------ */
+
+let cachedAnime: { expires: number; items: SpotlightItem[] } | undefined
+let pendingAnime: Promise<SpotlightItem[]> | undefined
+
+/** Public Kitsu metadata only: no key, server, embeds or playback sources. */
+export function loadAnime(): Promise<SpotlightItem[]> {
+  if (cachedAnime && cachedAnime.expires > Date.now()) return Promise.resolve(cachedAnime.items)
+  if (pendingAnime) return pendingAnime
+  pendingAnime = fetch("https://kitsu.io/api/edge/trending/anime", {
+    signal: AbortSignal.timeout(12000),
+    credentials: "omit",
+  }).then(async (response) => {
+    if (!response.ok) throw new Error("Anime catalog unavailable")
+    const items = normalizeAnime(await response.json())
+    if (!items.length) throw new Error("No trending anime available")
+    cachedAnime = { expires: Date.now() + 30 * 60 * 1000, items }
+    return items
+  }).finally(() => { pendingAnime = undefined })
+  return pendingAnime
 }
 
 /** Bundled original title artwork remains available when the network is offline. */
