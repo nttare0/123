@@ -18,6 +18,7 @@ Zepvi does not host, own, or retransmit any streams. Playback URLs come from the
 - Channel metadata: iptv-org (https://github.com/iptv-org/iptv), CC0-licensed catalog data
 - Sports schedule data: TheSportsDB (https://www.thesportsdb.com/free_sports_api), fetched client-side from its free API; football data links to API-Football (https://www.api-football.com)
 - Movie spotlight metadata: Cinemeta (community Stremio addon), used read-only for discovery; not a playback source
+- Trending anime metadata: Kitsu (https://kitsu.io/api/edge/trending/anime), free public API, read-only discovery; movies and anime are shown in a randomly mixed order
 - Watch parties are direct browser-to-browser (WebRTC): chat and membership are never stored on the site; connection setup uses the public PeerJS broker
 - UI notification sound: cuelume by Daniel Belyi (https://github.com/danielwh2/cuelume), MIT
 - No accounts, no uploads, no user-generated content

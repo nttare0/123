@@ -1,6 +1,6 @@
 import * as React from "react"
 import { ArrowUpRight } from "lucide-react"
-import { FALLBACK_MOVIES, loadSpotlight, type SpotlightItem } from "@/lib/spotlight"
+import { FALLBACK_MOVIES, loadAnime, loadSpotlight, mixSpotlight, shuffleItems, type SpotlightItem } from "@/lib/spotlight"
 
 /** A single cinematic feature with responsive artwork. */
 export function Spotlight() {
@@ -14,12 +14,17 @@ export function Spotlight() {
   React.useEffect(() => {
     let active = true
     const refresh = () => {
-      void loadSpotlight().then((results) => {
-        if (active && results.length) {
-          setItems(results)
-          setIndex((current) => current % results.length)
+      /* movies and trending anime both optional: one feed failing keeps the other */
+      void Promise.all([
+        loadSpotlight().catch(() => [] as SpotlightItem[]),
+        loadAnime().catch(() => [] as SpotlightItem[]),
+      ]).then(([movies, anime]) => {
+        const mixed = mixSpotlight(movies, anime)
+        if (active && mixed.length) {
+          setItems(mixed)
+          setIndex((current) => current % mixed.length)
         }
-      }).catch(() => { /* Keep bundled artwork or the last successful feed. */ })
+      })
     }
     refresh()
     const timer = window.setInterval(refresh, 30 * 60 * 1000)
@@ -43,6 +48,11 @@ export function Spotlight() {
     const timer = window.setInterval(() => setIndex((current) => (current + 1) % items.length), 5000)
     return () => window.clearInterval(timer)
   }, [reducedMotion, hovered, focused, visible, items.length, index])
+  /* every full cycle re-orders the rotation, so the next title stays a surprise */
+  React.useEffect(() => {
+    if (index !== 0 || items.length < 3) return
+    setItems((current) => shuffleItems(current))
+  }, [index, items.length])
   const item = items[index]
 
   return (
@@ -59,7 +69,11 @@ export function Spotlight() {
         {item ? (
           <div className="max-w-lg space-y-4" aria-live="off" aria-atomic="true">
             <p className="text-[0.625rem] font-medium tracking-[0.2em] text-white/60 uppercase">
-              {item.curated ? "Curated movie pick" : `Movie picks${item.year ? ` · ${item.year}` : ""}`}
+              {item.curated
+                ? "Curated movie pick"
+                : item.kind === "Anime"
+                  ? `Trending anime${item.year ? ` · ${item.year}` : ""}`
+                  : `Movie picks${item.year ? ` · ${item.year}` : ""}`}
             </p>
             <h2 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl lg:text-6xl">{item.title}</h2>
             {item.description ? <p className="line-clamp-2 max-w-md text-sm leading-relaxed text-white/60">{item.description}</p> : null}
