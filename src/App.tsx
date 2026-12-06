@@ -6,6 +6,7 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 import { Seo } from "@/components/seo"
 import { AppLayout } from "@/components/app-layout"
 import { CatalogSplash } from "@/components/catalog-splash"
+import { ErrorBoundary } from "@/components/error-boundary"
 import { PlayerProvider } from "@/components/player/player-context"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -49,6 +50,7 @@ function Shell() {
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="live-tv-hub:theme">
       <TooltipProvider delayDuration={200}>
         <CatalogProvider>
@@ -69,5 +71,6 @@ export default function App() {
         <SpeedInsights />
       </TooltipProvider>
     </ThemeProvider>
+    </ErrorBoundary>
   )
 }
