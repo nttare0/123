@@ -10,7 +10,7 @@ import { usePlayer } from "@/components/player/player-context"
 import { Button } from "@/components/ui/button"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useCatalog } from "@/lib/catalog"
-import { categoryName, countryInfo, isPlayable } from "@/lib/collections"
+import { categoryName, countryInfo, isPlayable, isRadio } from "@/lib/collections"
 import { hostnameOf, qualityLabel } from "@/lib/format"
 import { sourceWarnings } from "@/lib/playback"
 import type { Channel } from "@/lib/iptv/types"
@@ -95,7 +95,11 @@ export function WatchPage() {
   }
 
   const country = countryInfo(channel.country, meta)
-  const related = topBy(index.byCountry.get(channel.country) ?? [], channel.id)
+  // Related stays within the same medium — radio never shuffles you onto TV.
+  const related = topBy(
+    (index.byCountry.get(channel.country) ?? []).filter((c) => isRadio(c) === isRadio(channel)),
+    channel.id,
+  )
   const sourceLabels = player.sources.map((source, i) => {
     const label = qualityLabel(source.quality) ?? `Source ${i + 1}`
     const shared = player.sources.some((other, j) => j !== i && (qualityLabel(other.quality) ?? "") === (qualityLabel(source.quality) ?? "") && qualityLabel(source.quality) !== null)
@@ -112,7 +116,10 @@ export function WatchPage() {
         <div className="w-full px-0 sm:px-4 sm:pt-4">
           <div
             ref={anchorRef}
-            className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-xl sm:ring-1 sm:ring-white/10"
+            className={cn(
+              "relative w-full overflow-hidden bg-black sm:rounded-xl sm:ring-1 sm:ring-white/10",
+              isRadio(channel) ? "aspect-[5/2] sm:aspect-[4/1]" : "aspect-video",
+            )}
           >
             {/* placeholder — the real <video> is a fixed layer positioned exactly on top */}
             <div className="absolute inset-0 flex items-center justify-center text-white/40">

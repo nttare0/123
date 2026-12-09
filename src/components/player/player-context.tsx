@@ -11,6 +11,7 @@ import {
   type QualityOption,
 } from "@/hooks/use-hls"
 import { useCatalog } from "@/lib/catalog"
+import { isRadio } from "@/lib/collections"
 import type { Channel, StreamSource } from "@/lib/iptv/types"
 import { assessConnection } from "@/lib/network"
 import { selectSources } from "@/lib/playback"
@@ -331,9 +332,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   /* --- channel stepping ---------------------------------------------- */
   const effectiveQueue = React.useMemo(() => {
-    if (queue.length > 1) return queue
     if (!channel) return []
-    return (index.byCountry.get(channel.country) ?? []).map((c) => c.id)
+    // Stepping stays within the same medium: radio cycles radio, TV cycles TV.
+    const radio = isRadio(channel)
+    const match = (id: string) => {
+      const c = index.byId.get(id)
+      return !!c && isRadio(c) === radio
+    }
+    const scoped =
+      queue.length > 1
+        ? queue.filter(match)
+        : (index.byCountry.get(channel.country) ?? []).map((c) => c.id).filter(match)
+    if (scoped.length > 1) return scoped
+    return index.channels.filter((c) => isRadio(c) === radio).map((c) => c.id)
   }, [channel, index, queue])
 
   const step = React.useCallback(

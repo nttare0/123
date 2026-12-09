@@ -4,45 +4,64 @@ import { usePlayer } from "@/components/player/player-context"
 import { PlayerControls } from "@/components/player/player-controls"
 import { PlayerOverlay } from "@/components/player/player-overlay"
 import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
+import { isRadio } from "@/lib/collections"
 import type { Channel } from "@/lib/iptv/types"
 import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
 
-/** Audio-only stations get a radio face instead of a video surface. */
+/** Audio-only stations get a radio deck instead of a video surface. */
 function RadioFace({ channel }: { channel: Channel }) {
   const hue = hueFromString(channel.id)
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-zinc-950" aria-hidden>
+    <div className="absolute inset-0 overflow-hidden" aria-hidden>
       <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, oklch(30% 0.09 ${hue}) 0%, oklch(16% 0.03 ${hue}) 70%)` }} />
-      {channel.logo ? (
-        <img
-          src={shrunkLogo(channel.logo)}
-          alt=""
-          className="relative size-20 rounded-2xl object-contain p-2 ring-1 ring-white/15 sm:size-28"
-          draggable={false}
-        />
-      ) : (
-        <span
-          className="relative flex size-20 items-center justify-center rounded-2xl text-3xl font-semibold text-white/90 ring-1 ring-white/15 sm:size-28"
-          style={{ background: `linear-gradient(140deg, oklch(58% 0.14 ${hue}) 0%, oklch(42% 0.12 ${hue + 40}) 100%)` }}
-        >
-          {monogram(channel.name)}
-        </span>
-      )}
-      <div className="relative flex max-w-[80%] items-center gap-2 text-sm font-medium text-white/90">
-        <span className="flex h-4 items-end gap-0.5" aria-hidden>
-          {[0, 1, 2, 3].map((i) => (
-            <span
-              key={i}
-              className="w-1 origin-bottom rounded-full bg-white/80 motion-safe:animate-[eq_0.9s_ease-in-out_infinite]"
-              style={{ height: 16, animationDelay: `${i * 0.15}s` }}
+      {/* Wide equalizer field along the bottom — this is a radio, not a screen. */}
+      <div className="absolute inset-x-0 bottom-0 flex h-10 items-end gap-[3px] px-4 opacity-25 sm:h-14">
+        {Array.from({ length: 48 }, (_, i) => (
+          <span
+            key={i}
+            className="flex-1 origin-bottom rounded-full bg-white motion-safe:animate-[eq_1.1s_ease-in-out_infinite]"
+            style={{ height: `${18 + ((i * 37) % 82)}%`, animationDelay: `${(i % 7) * 0.13}s` }}
+          />
+        ))}
+      </div>
+      <div className="relative flex h-full items-center gap-4 px-4 sm:gap-7 sm:px-10">
+        <div className="relative shrink-0">
+          <div
+            className="absolute -inset-1.5 rounded-full opacity-80 motion-safe:animate-[spin_9s_linear_infinite]"
+            style={{ background: `conic-gradient(from 0deg, transparent 0 76%, oklch(72% 0.13 ${hue}) 86%, transparent 96%)` }}
+          />
+          {channel.logo ? (
+            <img
+              src={shrunkLogo(channel.logo)}
+              alt=""
+              className="relative size-16 rounded-full object-contain p-1 ring-2 ring-white/20 sm:size-24"
+              draggable={false}
             />
-          ))}
-        </span>
-        <span className="truncate">{channel.name}</span>
-        <span className="flex shrink-0 items-center gap-1 text-[0.625rem] font-medium tracking-widest text-white/60 uppercase">
-          <span className="size-1.5 rounded-full bg-red-500" /> Radio
-        </span>
+          ) : (
+            <span
+              className="relative flex size-16 items-center justify-center rounded-full text-2xl font-semibold text-white/90 ring-2 ring-white/20 sm:size-24"
+              style={{ background: `linear-gradient(140deg, oklch(58% 0.14 ${hue}) 0%, oklch(42% 0.12 ${hue + 40}) 100%)` }}
+            >
+              {monogram(channel.name)}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-[0.625rem] font-medium tracking-widest text-white/70 uppercase">
+            <span className="size-1.5 rounded-full bg-red-500" /> Radio · Live
+          </div>
+          <div className="truncate text-lg font-semibold text-white sm:text-2xl">{channel.name}</div>
+          <div className="mt-1.5 flex h-4 items-end gap-0.5" aria-hidden>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <span
+                key={i}
+                className="w-1 origin-bottom rounded-full bg-white/80 motion-safe:animate-[eq_0.9s_ease-in-out_infinite]"
+                style={{ height: 14, animationDelay: `${i * 0.15}s` }}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -58,12 +77,13 @@ interface Rect {
 /** Keep at least this much of the mini player on-screen while dragging. */
 const EDGE_PAD = 8
 
-function dockRect(): Rect {
+function dockRect(radio = false): Rect {
   const vw = window.innerWidth
   const vh = window.innerHeight
   const narrow = vw < 640
   const width = Math.round(narrow ? Math.min(vw - 16, 340) : Math.min(384, Math.max(288, vw * 0.26)))
-  const height = Math.round((width * 9) / 16)
+  // Radio docks as a band (like the theater deck), video keeps 16:9.
+  const height = radio ? Math.round((width * 2) / 5) : Math.round((width * 9) / 16)
   const pad = narrow ? 8 : 16
   return { top: vh - height - pad, left: vw - width - pad, width, height }
 }
@@ -89,6 +109,7 @@ function clampToViewport(pos: { top: number; left: number }, width: number, heig
 export function VideoStage() {
   const { channel, mode, anchor, stageRef, videoRef, status } = usePlayer()
   const setSettings = useSettings((s) => s.set)
+  const radio = Boolean(channel && isRadio(channel))
   const [rect, setRect] = React.useState<Rect | null>(null)
   const [effective, setEffective] = React.useState<"hidden" | "theater" | "mini">("hidden")
   const [hovering, setHovering] = React.useState(false)
@@ -126,7 +147,7 @@ export function VideoStage() {
       }
 
       setEffective("mini")
-      const base = dockRect()
+      const base = dockRect(radio)
       const custom = miniPosRef.current
       setRect(custom ? { ...base, ...clampToViewport(custom, base.width, base.height) } : base)
     }
@@ -218,7 +239,7 @@ export function VideoStage() {
       if (effective !== "mini" || !rect) return
       if (e.key === "Home") {
         // Reset to the default dock.
-        setRect(dockRect())
+        setRect(dockRect(radio))
         park(null)
         e.preventDefault()
         return
