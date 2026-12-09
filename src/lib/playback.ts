@@ -23,3 +23,16 @@ export function sourceWarnings(source: StreamSource): string[] {
   if (source.labels?.includes("Not 24/7")) warnings.push("not broadcasting 24/7")
   return warnings
 }
+
+/** Which playback type a source uses — shown as a small badge on the player. */
+export function streamTypeLabel(source: StreamSource | null, channel: Channel): string {
+  if (!source) return ""
+  const url = source.url.toLowerCase()
+  if (/\.mpd(\?|#|$)/.test(url)) return "DASH"
+  if (/\.(mp4|m4v)(\?|#|$)/.test(url)) return "MP4"
+  if (/\.webm(\?|#|$)/.test(url)) return "WebM"
+  if (/\.ts(\?|#|$)/.test(url)) return "TS"
+  if (/\.(mp3|aac|ogg|oga|opus)(\?|#|$)/.test(url)) return "Audio"
+  if (isRadio(channel)) return "Audio"
+  return "HLS"
+}
