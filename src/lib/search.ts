@@ -129,6 +129,8 @@ export interface Filters {
   country?: string
   category?: string
   hideHeaderOnly?: boolean
+  /** Surface this country's channels first (the visitor's detected/selected country). */
+  local?: string
 }
 
 /** Can this channel produce at least one source a browser may actually load? */
@@ -147,6 +149,8 @@ export function isListable(channel: Channel, hideHeaderOnly: boolean): boolean {
 export function filterChannels(index: CatalogIndex, filters: Filters): Channel[] {
   const query = filters.query?.trim() ?? ""
   const hideHeaderOnly = filters.hideHeaderOnly ?? true
+  const local = filters.local ?? ""
+  const localRank = (channel: Channel) => (local && channel.country === local ? 0 : 1)
   const scored: { channel: Channel; score: number }[] = []
 
   for (const channel of index.channels) {
@@ -160,9 +164,20 @@ export function filterChannels(index: CatalogIndex, filters: Filters): Channel[]
   }
 
   if (query) {
-    scored.sort((a, b) => b.score - a.score || a.channel.name.localeCompare(b.channel.name))
+    scored.sort(
+      (a, b) =>
+        b.score - a.score ||
+        localRank(a.channel) - localRank(b.channel) ||
+        a.channel.name.localeCompare(b.channel.name),
+    )
   } else {
-    scored.sort((a, b) => a.channel.name.localeCompare(b.channel.name, undefined, { numeric: true }))
+    // Local first, then by name — radio stations surface by location the
+    // same way the home feed ranks the visitor's own country first.
+    scored.sort(
+      (a, b) =>
+        localRank(a.channel) - localRank(b.channel) ||
+        a.channel.name.localeCompare(b.channel.name, undefined, { numeric: true }),
+    )
   }
 
   return scored.map((s) => s.channel)
