@@ -71,13 +71,13 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             aria-label="Vunta home"
             data-tv-item=""
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dc2626] text-white shadow-sm">
               <TvMinimal className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 group-data-[collapsible=icon]:hidden">
               <span className="block text-sm font-semibold tracking-tight">Vunta</span>
               <span className="mt-0.5 flex items-center gap-1.5 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
-                <span className="size-1.5 rounded-full bg-primary" /> On air
+                <span className="size-1.5 rounded-full bg-[#dc2626]" /> On air
               </span>
             </span>
           </Link>

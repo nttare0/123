@@ -65,15 +65,6 @@
       ]
     },
     {
-      "source": "/watch/:channelId",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, follow"
-        }
-      ]
-    },
-    {
       "source": "/favourites",
       "headers": [
         {
