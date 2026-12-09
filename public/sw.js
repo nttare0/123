@@ -1,9 +1,16 @@
 /* Cache only the offline screen and its assets—never video, API data or analytics. */
-const CACHE = "zepvi-offline-v1"
+const CACHE = "zepvi-offline-v2"
 const ASSETS = ["/offline.html", "/icons/icon-192.png", "/favicon.svg"]
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)))
+  // Add assets individually so one bad response can never block the whole
+  // install (addAll rejects wholesale and would leave the SW stuck on an old,
+  // possibly poisoned cache).
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      Promise.all(ASSETS.map((asset) => cache.add(asset).catch(() => undefined))),
+    ),
+  )
   // Do not force activation/reload while a visitor is watching TV.
 })
 
@@ -21,6 +28,20 @@ self.addEventListener("fetch", (event) => {
     // Keep real network status codes, including 404s; fallback only when offline.
     event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html")))
   } else if (ASSETS.includes(url.pathname)) {
-    event.respondWith(caches.match(url.pathname).then((cached) => cached || fetch(event.request)))
+    // Stale-while-revalidate: serve instantly, then refresh the copy in the
+    // background so a bad or stale cached icon heals itself on the next visit.
+    event.respondWith(
+      caches.match(url.pathname).then((cached) => {
+        const network = fetch(event.request)
+          .then((response) => {
+            if (response.ok) {
+              return caches.open(CACHE).then((cache) => cache.put(url.pathname, response.clone())).then(() => response)
+            }
+            return response
+          })
+          .catch(() => cached)
+        return cached || network
+      }),
+    )
   }
 })
