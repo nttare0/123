@@ -12,12 +12,12 @@
  *                           exactly what https://iptv-org.github.io/api serves
  *   3. published API      — https://iptv-org.github.io/api/*.json
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { buildMeta, mergeCatalog } from "../src/lib/iptv/merge.ts"
-import type { Channel, RawBundle } from "../src/lib/iptv/types.ts"
+import type { Channel, RawBundle, RawCategory } from "../src/lib/iptv/types.ts"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const RAW_DIR = path.join(ROOT, "data", "raw")
@@ -27,6 +27,13 @@ const CDN = "https://iptv-org.github.io/api"
 const GH_OWNER = "iptv-org"
 const GH_REPO = "api"
 const GH_REF = "gh-pages"
+
+// Internet radio stations: CC0 playlists rebuilt weekly from the Radio
+// Browser public directory (https://www.radio-browser.info).
+const RADIO_OWNER = "AlonDrilich"
+const RADIO_REPO = "radio-playlists"
+const RADIO_REF = "main"
+const RADIO_RAW_DIR = path.join(ROOT, "data", "raw-radio")
 
 const FILES = [
   "channels",
@@ -100,6 +107,151 @@ async function fromGitHub(): Promise<Record<string, unknown[]>> {
   return out
 }
 
+interface RadioEntry {
+  name: string
+  logo?: string
+  group?: string
+  url: string
+}
+
+/** Parse the subset of M3U the radio-playlists repo emits (#EXTINF + stream URL). */
+function parseM3U(text: string): RadioEntry[] {
+  const out: RadioEntry[] = []
+  let pending: Omit<RadioEntry, "url"> | null = null
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim()
+    if (t.startsWith("#EXTINF")) {
+      pending = {
+        name: t.slice(t.lastIndexOf(",") + 1).trim(),
+        logo: t.match(/tvg-logo="([^"]*)"/)?.[1] || undefined,
+        group: t.match(/group-title="([^"]*)"/)?.[1] || undefined,
+      }
+    } else if (t && !t.startsWith("#") && pending) {
+      out.push({ ...pending, url: t })
+      pending = null
+    }
+  }
+  return out
+}
+
+async function radioCache(rel: string): Promise<string | null> {
+  try {
+    return await readFile(path.join(RADIO_RAW_DIR, rel), "utf8")
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Internet radio stations from AlonDrilich/radio-playlists (CC0; Radio Browser
+ * public-domain data). Ships the top 500 most-voted stations; the genre
+ * playlists are used only to tag them. Cache in `data/raw-radio/` first, then
+ * the GitHub blobs API.
+ */
+async function syncRadios(raw: RawBundle): Promise<{ channels: Channel[]; categories: RawCategory[] }> {
+  let topText = await radioCache("top/top-500.m3u")
+  const genreFiles: { genre: string; text: string }[] = []
+  try {
+    for (const file of await readdir(path.join(RADIO_RAW_DIR, "genres"))) {
+      const m = file.match(/^(.+)\.m3u$/)
+      if (m) genreFiles.push({ genre: m[1], text: await radioCache(`genres/${file}`) ?? "" })
+    }
+  } catch {
+    /* no cache yet */
+  }
+
+  if (!topText || !genreFiles.length) {
+    const headers: Record<string, string> = {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+    }
+    if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`
+    const treeRes = await fetch(
+      `https://api.github.com/repos/${RADIO_OWNER}/${RADIO_REPO}/git/trees/${RADIO_REF}?recursive=1`,
+      { headers },
+    )
+    if (!treeRes.ok) throw new Error(`radio-playlists tree -> HTTP ${treeRes.status}`)
+    const tree = (await treeRes.json()) as { tree: { path: string; sha: string; type: string }[] }
+
+    const grab = async (rel: string): Promise<string> => {
+      const entry = tree.tree.find((e) => e.path === rel)
+      if (!entry) return ""
+      const res = await fetch(`https://api.github.com/repos/${RADIO_OWNER}/${RADIO_REPO}/git/blobs/${entry.sha}`, { headers })
+      if (!res.ok) throw new Error(`radio blob ${rel} -> HTTP ${res.status}`)
+      const blob = (await res.json()) as { content: string; encoding: string }
+      const text = Buffer.from(blob.content, "base64").toString("utf8")
+      await mkdir(path.dirname(path.join(RADIO_RAW_DIR, rel)), { recursive: true })
+      await writeFile(path.join(RADIO_RAW_DIR, rel), text)
+      return text
+    }
+
+    topText = await grab("top/top-500.m3u")
+    genreFiles.length = 0
+    for (const entry of tree.tree) {
+      const m = entry.path.match(/^genres\/(.+)\.m3u$/)
+      if (m) genreFiles.push({ genre: m[1], text: await grab(entry.path) })
+    }
+    log(`  · fetched radio playlists from github:${RADIO_OWNER}/${RADIO_REPO}@${RADIO_REF}`)
+  }
+
+  const top = parseM3U(topText)
+  const genreByUrl = new Map<string, Set<string>>()
+  for (const g of genreFiles) {
+    for (const e of parseM3U(g.text)) {
+      const set = genreByUrl.get(e.url) ?? new Set<string>()
+      set.add(g.genre)
+      genreByUrl.set(e.url, set)
+    }
+  }
+
+  const countryByName = new Map<string, string>()
+  for (const c of raw.countries as unknown as { name: string; code: string }[]) {
+    countryByName.set(c.name.toLowerCase(), c.code)
+  }
+
+  const cleanName = (n: string) =>
+    n.replace(/\s*\|\s*(mp3|aac|ogg|opus)\s*$/i, "").replace(/\s+\d+k(\s+(aac|mp3|ogg|opus))?\s*$/i, "").trim() || n
+  const slugify = (n: string) => (n.replace(/[^A-Za-z0-9]/g, "") || "station").slice(0, 48)
+
+  const channels: Channel[] = []
+  const seenUrls = new Set<string>()
+  const seenIds = new Set<string>()
+  const usedGenres = new Set<string>()
+  for (const e of top) {
+    if (!e.url || seenUrls.has(e.url)) continue
+    seenUrls.add(e.url)
+    const name = cleanName(e.name)
+    let id = `${slugify(name)}.radio`
+    let n = 2
+    while (seenIds.has(id)) id = `${slugify(name)}${n++}.radio`
+    seenIds.add(id)
+    const genres = [...(genreByUrl.get(e.url) ?? [])].sort()
+    for (const g of genres) usedGenres.add(g)
+    const country = e.group && e.group !== "Unknown" ? (countryByName.get(e.group.toLowerCase()) ?? "INT") : "INT"
+    channels.push({
+      id,
+      name,
+      country,
+      categories: ["radio", ...genres],
+      languages: [],
+      altNames: [],
+      logo: e.logo,
+      sources: [{ url: e.url }],
+    })
+  }
+
+  const existing = new Set(raw.categories.map((c) => c.id))
+  const categories: RawCategory[] = [
+    { id: "radio", name: "Radio", description: "Internet radio stations" },
+    ...[...usedGenres].sort().map((g) => ({
+      id: g,
+      name: g.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      description: "",
+    })),
+  ].filter((c) => !existing.has(c.id))
+  return { channels, categories }
+}
+
 async function main() {
   const started = Date.now()
   log("▸ Syncing the iptv-org catalog…")
@@ -169,6 +321,12 @@ async function main() {
     source: usedSource === "api" ? CDN : `github:${GH_OWNER}/${GH_REPO}@${GH_REF}`,
     upstream: "https://github.com/iptv-org/iptv",
   })
+  const radio = await syncRadios(raw)
+  if (radio.channels.length) {
+    catalog.channels.push(...radio.channels)
+    raw.categories.push(...radio.categories)
+    log(`  ✓ radio: ${radio.channels.length} stations (${radio.categories.length - 1} genres)`)
+  }
   const meta = buildMeta(raw, generatedAt)
 
   await mkdir(OUT_DIR, { recursive: true })

@@ -4,7 +4,7 @@ import type { Channel, Meta, SourceStats } from "@/lib/iptv/types"
 export const EAST_AFRICA = ["RW", "UG", "TZ", "KE", "BI", "CD", "SS", "ET", "SO", "ER", "DJ"]
 
 /** Categories worth their own row on the home screen. */
-export const HOME_CATEGORIES = ["news", "sports", "music", "movies"]
+export const HOME_CATEGORIES = ["news", "sports", "music", "movies", "radio"]
 
 export function countryInfo(code: string, meta: Meta): { name: string; flag: string } {
   if (code === "INT") return { name: "International", flag: "🌍" }
