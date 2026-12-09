@@ -64,7 +64,7 @@ export function BrowsePage() {
   return (
     <div className="w-full min-w-0 space-y-6 px-4 py-6 sm:px-6 lg:px-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">Browse</h1>
+        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{category === "radio" ? "Radio stations" : "Browse"}</h1>
         <p className="text-xs text-muted-foreground tabular-nums">
           {results.length.toLocaleString()} channels
         </p>

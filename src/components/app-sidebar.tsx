@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, Compass, Heart, House, MapPin, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
+import { ArrowUpRight, Compass, Heart, House, MapPin, Radio as RadioIcon, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
 import { SportsToday } from "@/components/sports/sports-today"
@@ -29,6 +29,7 @@ import { useSettings } from "@/stores/settings"
 const NAV = [
   { to: "/", label: "Home", icon: House },
   { to: "/browse", label: "Explore channels", icon: Compass },
+  { to: "/browse?category=radio", label: "Radio", icon: RadioIcon },
   { to: "/favourites", label: "Favourites", icon: Heart },
   { to: "/sports", label: "Sports", icon: Trophy },
 ]
@@ -114,7 +115,13 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1.5">
               {NAV.map((item) => {
-                const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(`${item.to}/`))
+                const radioView = new URLSearchParams(search).get("category") === "radio"
+                const active =
+                  item.to === "/browse?category=radio"
+                    ? pathname === "/browse" && radioView
+                    : item.to === "/browse"
+                      ? pathname === "/browse" && !radioView
+                      : pathname === item.to || (item.to !== "/" && pathname.startsWith(`${item.to}/`))
                 return (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton

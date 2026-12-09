@@ -3,8 +3,50 @@ import * as React from "react"
 import { usePlayer } from "@/components/player/player-context"
 import { PlayerControls } from "@/components/player/player-controls"
 import { PlayerOverlay } from "@/components/player/player-overlay"
+import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
+import type { Channel } from "@/lib/iptv/types"
 import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
+
+/** Audio-only stations get a radio face instead of a video surface. */
+function RadioFace({ channel }: { channel: Channel }) {
+  const hue = hueFromString(channel.id)
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-zinc-950" aria-hidden>
+      <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, oklch(30% 0.09 ${hue}) 0%, oklch(16% 0.03 ${hue}) 70%)` }} />
+      {channel.logo ? (
+        <img
+          src={shrunkLogo(channel.logo)}
+          alt=""
+          className="relative size-20 rounded-2xl object-contain p-2 ring-1 ring-white/15 sm:size-28"
+          draggable={false}
+        />
+      ) : (
+        <span
+          className="relative flex size-20 items-center justify-center rounded-2xl text-3xl font-semibold text-white/90 ring-1 ring-white/15 sm:size-28"
+          style={{ background: `linear-gradient(140deg, oklch(58% 0.14 ${hue}) 0%, oklch(42% 0.12 ${hue + 40}) 100%)` }}
+        >
+          {monogram(channel.name)}
+        </span>
+      )}
+      <div className="relative flex max-w-[80%] items-center gap-2 text-sm font-medium text-white/90">
+        <span className="flex h-4 items-end gap-0.5" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className="w-1 origin-bottom rounded-full bg-white/80 motion-safe:animate-[eq_0.9s_ease-in-out_infinite]"
+              style={{ height: 16, animationDelay: `${i * 0.15}s` }}
+            />
+          ))}
+        </span>
+        <span className="truncate">{channel.name}</span>
+        <span className="flex shrink-0 items-center gap-1 text-[0.625rem] font-medium tracking-widest text-white/60 uppercase">
+          <span className="size-1.5 rounded-full bg-red-500" /> Radio
+        </span>
+      </div>
+    </div>
+  )
+}
 
 interface Rect {
   top: number
@@ -238,7 +280,9 @@ export function VideoStage() {
           : { top: 0, left: 0, width: 1, height: 1, opacity: 0 }
       }
     >
-      <video ref={videoRef} className="size-full bg-black object-contain" playsInline />
+      <video ref={videoRef} className={cn("size-full object-contain", channel?.categories.includes("radio") ? "opacity-0" : "bg-black")} playsInline />
+
+      {channel?.categories.includes("radio") ? <RadioFace channel={channel} /> : null}
 
       {channel ? (
         <>
