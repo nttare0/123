@@ -1,14 +1,22 @@
 # Vunta
 
-> Free live TV from around the world. Vunta is a browser app for discovering and playing publicly listed live TV channels indexed by the independent iptv-org community. "Live TV. Less noise. Your channels, worldwide."
+> Free live TV and internet radio from around the world. Vunta is a browser app for discovering and playing publicly listed live TV channels and radio stations indexed by the independent iptv-org and Radio Browser communities. "Live TV. Less noise. Your channels, worldwide."
 
-Vunta does not host, own, or retransmit any streams. Playback URLs come from the iptv-org public catalog and are fetched directly by the viewer's browser from the broadcasters' own servers. Availability depends entirely on the broadcaster.
+Vunta does not host, own, or retransmit any streams. Playback URLs come from public community catalogs and are fetched directly by the viewer's browser from the broadcasters' own servers. Availability depends entirely on the broadcaster.
+
+## Scale
+
+- ~10,500 live TV channels and 4,215 internet radio stations across 185 countries
+- 11,000+ individually addressable watch pages (`/watch/<channel-id>`), each with its own title and description
+- Playback supports several stream types: HLS (hls.js), MPEG-DASH (dash.js), MP4/WebM/TS video files, and MP3/AAC/Ogg audio streams (native)
 
 ## Key pages
 
-- [Home](https://zepvi.vercel.app/): country-aware channel picks and movie spotlight
-- [Browse channels](https://zepvi.vercel.app/browse): search and filter the full channel catalog by country and category (`/browse?q=`, `?country=`, `?category=`)
+- [Home](https://zepvi.vercel.app/): country-aware channel picks and movie spotlight; a TV/Radio switcher in the top bar sets this device's default view
+- [Browse channels](https://zepvi.vercel.app/browse): search and filter the full catalog by country and category (`/browse?q=`, `?country=`, `?category=`)
+- [Radio stations](https://zepvi.vercel.app/browse?category=radio): 4,215 stations, the visitor's own country listed first; radio pages show an audio deck, not a video player
 - [Sports](https://zepvi.vercel.app/sports): live multi-sport schedule by day or week — fixtures, scores and times with one-click channel search
+- [Favourites](https://zepvi.vercel.app/favourites): on-device saved channels and stations
 - [Terms and Conditions](https://zepvi.vercel.app/terms.html): acceptable use and rights information
 - [Privacy Policy](https://zepvi.vercel.app/privacy.html): data handling — country lookup via IP, on-device preferences, cookieless analytics
 - [Cookies and Local Storage](https://zepvi.vercel.app/cookies.html): exact storage inventory
@@ -16,10 +24,11 @@ Vunta does not host, own, or retransmit any streams. Playback URLs come from the
 ## Details
 
 - Channel metadata: iptv-org (https://github.com/iptv-org/iptv), CC0-licensed catalog data
+- Radio station metadata: AlonDrilich/radio-playlists (https://github.com/AlonDrilich/radio-playlists), CC0 playlists built from the Radio Browser public directory (https://www.radio-browser.info)
 - Sports schedule data: TheSportsDB (https://www.thesportsdb.com/free_sports_api), fetched client-side from its free API; football data links to API-Football (https://www.api-football.com)
 - Movie spotlight metadata: Cinemeta (community Stremio addon), used read-only for discovery; not a playback source
 - Trending anime metadata: Kitsu (https://kitsu.io/api/edge/trending/anime), free public API, read-only discovery; movies and anime are shown in a randomly mixed order
 - Watch parties are direct browser-to-browser (WebRTC): chat and membership are never stored on the site; connection setup uses the public PeerJS broker
 - UI notification sound: cuelume by Daniel Belyi (https://github.com/danielwh2/cuelume), MIT
-- No accounts, no uploads, no user-generated content
+- No accounts, no uploads, no user-generated content; preferences (TV/radio default, favourites, volume, home country) are stored in the visitor's own browser
 - Contact: nttare0@gmail.com

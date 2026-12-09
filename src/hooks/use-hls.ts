@@ -10,6 +10,14 @@ function loadHlsModule(): Promise<HlsModule> {
   return (hlsModulePromise ??= import("hls.js"))
 }
 
+type DashModule = typeof import("dashjs")
+let dashModulePromise: Promise<DashModule> | null = null
+
+/** dash.js (MPEG-DASH) is even rarer than hls.js — load it only for .mpd streams. */
+function loadDashModule(): Promise<DashModule> {
+  return (dashModulePromise ??= import("dashjs"))
+}
+
 export type PlayerStatus = "idle" | "loading" | "buffering" | "playing" | "paused" | "error"
 
 export interface QualityOption {
@@ -119,10 +127,53 @@ export function useHls({ src, videoRef, autoPlay = true, preferNative = false, o
     let hls: HlsT | null = null
     let disposed = false
 
-    // Plain streams (radio MP3/AAC/Ogg) are not HLS — hand them straight to
-    // the media element; hls.js can only parse manifests and would fail them.
     const isHlsUrl = /\.m3u8(\?|#|$)/i.test(src)
-    if (preferNative && !isHlsUrl) {
+    const isDashUrl = /\.mpd(\?|#|$)/i.test(src)
+    // Direct media files (MP4/WebM/TS video, MP3/AAC/Ogg audio) play via the
+    // media element too — hls.js and dash.js only parse manifests and would
+    // fail them with a parse error.
+    const isDirectMedia = /\.(mp4|webm|ogv|ts|mkv|mp3|aac|ogg|oga|opus)(\?|#|$)/i.test(src)
+
+    /* --- MPEG-DASH (dash.js) ----------------------------------------- */
+    if (isDashUrl) {
+      let dash: { destroy: () => void } | null = null
+      void loadDashModule().then(({ MediaPlayer }) => {
+        if (disposed) return
+        const player = MediaPlayer().create()
+        dash = player
+        let started = false
+        video.addEventListener("playing", () => (started = true), { once: true })
+        player.on(MediaPlayer.events.ERROR, () => {
+          // Before playback starts an error is fatal (fail over to the next
+          // source); once running, dash.js recovers segment hiccups itself.
+          if (disposed || started) return
+          fail({
+            kind: "network",
+            title: "Stream unreachable",
+            detail: "The broadcaster's server did not respond. It may be offline, geo-blocked, or refusing browser requests.",
+          })
+        })
+        player.initialize(video, src, autoPlay)
+        attemptPlay()
+      })
+      return () => {
+        disposed = true
+        try {
+          dash?.destroy()
+        } catch {
+          /* ignore */
+        }
+        video.removeAttribute("src")
+        try {
+          video.load()
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    /* --- plain streams (radio MP3/AAC/Ogg, MP4/WebM/TS video) --------- */
+    if ((preferNative || isDirectMedia) && !isHlsUrl) {
       setIsNative(true)
       video.src = src
       attemptPlay()
