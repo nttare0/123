@@ -2,6 +2,7 @@ import * as React from "react"
 import { ArrowUpRight, Compass, Heart, House, MapPin, Radio as RadioIcon, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
+import { SeasonalHat, useSeasonalEvent } from "@/components/seasonal"
 import { SportsToday } from "@/components/sports/sports-today"
 import { Button } from "@/components/ui/button"
 import {
@@ -43,6 +44,7 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { meta } = useCatalog()
   const code = homeCountry || detectedCountry
   const country = code ? countryInfo(code, meta) : null
+  const seasonal = useSeasonalEvent()
   const closeMobile = React.useCallback(() => {
     setOpenMobile(false)
     setOpen(false)
@@ -72,8 +74,9 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             aria-label="Vunta home"
             data-tv-item=""
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dc2626] text-white shadow-sm">
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dc2626] text-white shadow-sm">
               <TvMinimal className="size-5" aria-hidden />
+              <SeasonalHat event={seasonal} />
             </span>
             <span className="min-w-0 group-data-[collapsible=icon]:hidden">
               <span className="block text-sm font-semibold tracking-tight">Vunta</span>

@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom"
 
 import { AppSidebar } from "@/components/app-sidebar"
 import { CommandMenu } from "@/components/command-menu"
+import { NewYearBurst } from "@/components/seasonal"
 import { VideoStage } from "@/components/player/video-stage"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { SiteHeader } from "@/components/site-header"
@@ -38,6 +39,7 @@ export function AppLayout() {
       </SidebarInset>
 
       <VideoStage />
+      <NewYearBurst />
 
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenSettings={openSettings} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />

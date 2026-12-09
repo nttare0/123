@@ -17,7 +17,7 @@ import {
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { hostnameOf, qualityLabel } from "@/lib/format"
-import { sourceWarnings } from "@/lib/playback"
+import { sourceWarnings, streamTypeLabel } from "@/lib/playback"
 import { cn } from "@/lib/utils"
 
 function Icon({
@@ -81,6 +81,7 @@ export function PlayerControls({
   const playing = status === "playing"
 
   if (!channel) return null
+  const typeLabel = streamTypeLabel(source, channel)
   const open = () => navigate(`/watch/${encodeURIComponent(channel.id)}`)
 
   /* ------------------------------- mini ------------------------------- */
@@ -153,6 +154,12 @@ export function PlayerControls({
         />
 
         <div className="ml-auto flex items-center gap-1.5">
+          {/* Which playback type this stream uses (HLS, DASH, MP4, Audio…). */}
+          {typeLabel ? (
+            <span className="rounded border border-white/20 px-1.5 py-0.5 text-[0.625rem] font-medium tracking-wide text-white/60">
+              {typeLabel}
+            </span>
+          ) : null}
           {sources.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
