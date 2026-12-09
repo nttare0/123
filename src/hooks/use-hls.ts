@@ -29,6 +29,8 @@ export interface UseHlsOptions {
   src: string | null
   videoRef: React.RefObject<HTMLVideoElement | null>
   autoPlay?: boolean
+  /** Play plain audio/video streams (MP3, AAC, …) with the native pipeline instead of hls.js. */
+  preferNative?: boolean
   /** Called once per source when hls.js gives up — used to fail over to the next URL. */
   onFatal?: (error: PlayerError) => void
 }
@@ -50,7 +52,7 @@ const HLS_CONFIG: Partial<HlsConfig> = {
   liveMaxLatencyDurationCount: 10,
 }
 
-export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOptions) {
+export function useHls({ src, videoRef, autoPlay = true, preferNative = false, onFatal }: UseHlsOptions) {
   const [status, setStatus] = React.useState<PlayerStatus>("idle")
   const [error, setError] = React.useState<PlayerError | null>(null)
   const [levels, setLevels] = React.useState<QualityOption[]>([])
@@ -116,6 +118,24 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
 
     let hls: HlsT | null = null
     let disposed = false
+
+    // Plain streams (radio MP3/AAC/Ogg) are not HLS — hand them straight to
+    // the media element; hls.js can only parse manifests and would fail them.
+    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(src)
+    if (preferNative && !isHlsUrl) {
+      setIsNative(true)
+      video.src = src
+      attemptPlay()
+      return () => {
+        disposed = true
+        video.removeAttribute("src")
+        try {
+          video.load()
+        } catch {
+          /* ignore */
+        }
+      }
+    }
 
     void loadHlsModule().then(({ default: Hls, ErrorTypes, Events }) => {
     if (disposed) return
@@ -215,7 +235,7 @@ export function useHls({ src, videoRef, autoPlay = true, onFatal }: UseHlsOption
         /* ignore */
       }
     }
-  }, [attemptPlay, fail, nonce, src, videoRef])
+  }, [attemptPlay, fail, nonce, preferNative, src, videoRef])
 
   /* --- element-level state ------------------------------------------- */
   React.useEffect(() => {

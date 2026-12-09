@@ -1,4 +1,4 @@
-import { categoryName, countryInfo, isPlayable, sourceStats } from "@/lib/collections"
+import { categoryName, countryInfo, isPlayable, isRadio, sourceStats } from "@/lib/collections"
 import { qualityRank } from "@/lib/iptv/merge"
 import type { Channel, Meta } from "@/lib/iptv/types"
 import { httpsOnly } from "@/stores/settings"
@@ -136,6 +136,8 @@ export function isListable(channel: Channel, hideHeaderOnly: boolean): boolean {
   // Runs at render time — must work off srcStats while stream URLs are lazy.
   const src = sourceStats(channel)
   if (!src.count) return false
+  // Radio is an http-heavy medium — list it whenever a clean source exists.
+  if (isRadio(channel)) return src.clean
   if (hideHeaderOnly && httpsOnly()) return src.cleanHttps
   if (hideHeaderOnly) return src.clean
   if (httpsOnly()) return src.hasHttps

@@ -31,3 +31,8 @@ export function sourceStats(channel: Channel): SourceStats {
 export function isPlayable(channel: Channel): boolean {
   return sourceStats(channel).clean
 }
+
+/** Audio-only internet radio stations (as opposed to TV channels). */
+export function isRadio(channel: Channel): boolean {
+  return channel.categories.includes("radio")
+}

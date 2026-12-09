@@ -151,16 +151,21 @@ async function radioCache(rel: string): Promise<string | null> {
 async function syncRadios(raw: RawBundle): Promise<{ channels: Channel[]; categories: RawCategory[] }> {
   let topText = await radioCache("top/top-500.m3u")
   const genreFiles: { genre: string; text: string }[] = []
+  const countryFiles: { code: string; text: string }[] = []
   try {
     for (const file of await readdir(path.join(RADIO_RAW_DIR, "genres"))) {
       const m = file.match(/^(.+)\.m3u$/)
       if (m) genreFiles.push({ genre: m[1], text: await radioCache(`genres/${file}`) ?? "" })
     }
+    for (const file of await readdir(path.join(RADIO_RAW_DIR, "countries"))) {
+      const m = file.match(/^([a-z]{2})\.m3u$/i)
+      if (m) countryFiles.push({ code: m[1].toLowerCase(), text: await radioCache(`countries/${file}`) ?? "" })
+    }
   } catch {
     /* no cache yet */
   }
 
-  if (!topText || !genreFiles.length) {
+  if (!topText || !genreFiles.length || !countryFiles.length) {
     const headers: Record<string, string> = {
       accept: "application/vnd.github+json",
       "x-github-api-version": "2022-11-28",
@@ -187,9 +192,12 @@ async function syncRadios(raw: RawBundle): Promise<{ channels: Channel[]; catego
 
     topText = await grab("top/top-500.m3u")
     genreFiles.length = 0
+    countryFiles.length = 0
     for (const entry of tree.tree) {
       const m = entry.path.match(/^genres\/(.+)\.m3u$/)
       if (m) genreFiles.push({ genre: m[1], text: await grab(entry.path) })
+      const c = entry.path.match(/^countries\/([a-z]{2})\.m3u$/i)
+      if (c) countryFiles.push({ code: c[1].toLowerCase(), text: await grab(entry.path) })
     }
     log(`  · fetched radio playlists from github:${RADIO_OWNER}/${RADIO_REPO}@${RADIO_REF}`)
   }
@@ -217,8 +225,9 @@ async function syncRadios(raw: RawBundle): Promise<{ channels: Channel[]; catego
   const seenUrls = new Set<string>()
   const seenIds = new Set<string>()
   const usedGenres = new Set<string>()
-  for (const e of top) {
-    if (!e.url || seenUrls.has(e.url)) continue
+  type RadioEntry = (typeof top)[number]
+  const addStation = (e: RadioEntry, countryOverride?: string) => {
+    if (!e.url || seenUrls.has(e.url)) return false
     seenUrls.add(e.url)
     const name = cleanName(e.name)
     let id = `${slugify(name)}.radio`
@@ -227,7 +236,9 @@ async function syncRadios(raw: RawBundle): Promise<{ channels: Channel[]; catego
     seenIds.add(id)
     const genres = [...(genreByUrl.get(e.url) ?? [])].sort()
     for (const g of genres) usedGenres.add(g)
-    const country = e.group && e.group !== "Unknown" ? (countryByName.get(e.group.toLowerCase()) ?? "INT") : "INT"
+    const country =
+      countryOverride ??
+      (e.group && e.group !== "Unknown" ? (countryByName.get(e.group.toLowerCase()) ?? "INT") : "INT")
     channels.push({
       id,
       name,
@@ -238,6 +249,17 @@ async function syncRadios(raw: RawBundle): Promise<{ channels: Channel[]; catego
       logo: e.logo,
       sources: [{ url: e.url }],
     })
+    return true
+  }
+  for (const e of top) addStation(e)
+  // Every country gets representation: its top stations that are not already
+  // in the global top list (country code is the playlist filename).
+  for (const cf of countryFiles) {
+    let added = 0
+    for (const e of parseM3U(cf.text)) {
+      if (added >= 25) break
+      if (addStation(e, cf.code.toUpperCase())) added += 1
+    }
   }
 
   const existing = new Set(raw.categories.map((c) => c.id))

@@ -198,6 +198,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     src: source?.url ?? null,
     videoRef,
     autoPlay: settings.autoplay,
+    preferNative: Boolean(channel?.categories.includes("radio")),
     onFatal: tryNextSource,
   })
   reportRef.current = hls.reportFatal
