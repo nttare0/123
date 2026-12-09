@@ -1,0 +1,60 @@
+/**
+ * Seasonal moments (Christmas, Halloween, New Year, Valentine's Day).
+ *
+ * Everything here is a pure function of the visitor's local date: when the
+ * window ends the app is back to normal with no cleanup. Windows are
+ * month/day based and year-agnostic; New Year wraps Dec 31 → Jan 1.
+ */
+
+export type SeasonalKind = "christmas" | "halloween" | "new-year" | "valentines"
+
+export interface SeasonalEvent {
+  kind: SeasonalKind
+  label: string
+  emoji: string
+  hat: "santa" | "witch" | "party" | "heart"
+  from: [number, number]
+  to: [number, number]
+}
+
+const EVENTS: SeasonalEvent[] = [
+  // New Year first: it wins on Dec 31 / Jan 1.
+  { kind: "new-year", label: "Happy New Year", emoji: "🎉", hat: "party", from: [12, 31], to: [1, 1] },
+  { kind: "christmas", label: "Merry Christmas", emoji: "🎄", hat: "santa", from: [12, 18], to: [12, 26] },
+  { kind: "halloween", label: "Happy Halloween", emoji: "🎃", hat: "witch", from: [10, 28], to: [11, 1] },
+  { kind: "valentines", label: "Happy Valentine's Day", emoji: "💝", hat: "heart", from: [2, 13], to: [2, 15] },
+]
+
+function inWindow(now: Date, from: [number, number], to: [number, number]): boolean {
+  const key = (m: number, d: number) => m * 100 + d
+  const cur = key(now.getMonth() + 1, now.getDate())
+  const a = key(from[0], from[1])
+  const b = key(to[0], to[1])
+  return a <= b ? cur >= a && cur <= b : cur >= a || cur <= b
+}
+
+export function currentEvent(now: Date = new Date()): SeasonalEvent | null {
+  return EVENTS.find((e) => inWindow(now, e.from, e.to)) ?? null
+}
+
+/** The clock crossed into a new year between two samples (midnight moment). */
+export function crossedNewYear(prev: Date | null, now: Date): boolean {
+  return Boolean(prev) && prev!.getFullYear() < now.getFullYear()
+}
+
+/** The New Year greeting is shown once per year, per device. */
+export function nyeSeen(year: number): boolean {
+  try {
+    return localStorage.getItem(`seasonal:nye:${year}`) === "1"
+  } catch {
+    return true
+  }
+}
+
+export function markNyeSeen(year: number): void {
+  try {
+    localStorage.setItem(`seasonal:nye:${year}`, "1")
+  } catch {
+    /* ignore */
+  }
+}

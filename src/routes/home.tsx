@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { Spotlight } from "@/components/spotlight"
 import { ChannelGrid } from "@/components/channel/channel-grid"
+import { SeasonalBadge, useSeasonalEvent } from "@/components/seasonal"
 import { useCatalog } from "@/lib/catalog"
 import { HOME_CATEGORIES, categoryName, countryInfo, isRadio } from "@/lib/collections"
 import { useDetectedCountry } from "@/lib/country"
@@ -16,6 +17,7 @@ export function HomePage() {
   const hideHeaderOnly = useSettings((s) => s.hideHeaderOnly)
   const detectedCountry = useDetectedCountry(!homeCountry)
   const [category, setCategory] = React.useState(medium === "radio" ? "radio" : "")
+  const seasonal = useSeasonalEvent()
   const countryCode = homeCountry || detectedCountry
   const country = countryCode ? countryInfo(countryCode, meta) : null
 
@@ -50,6 +52,11 @@ export function HomePage() {
       <Spotlight />
 
       <div className="space-y-7 px-4 pt-6 sm:px-6 lg:px-10">
+      {seasonal ? (
+        <div>
+          <SeasonalBadge event={seasonal} />
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-1 border-b pb-4" role="group" aria-label="Channel category">
         {[{ id: "", name: "For you" }, ...HOME_CATEGORIES.map((id) => ({ id, name: categoryName(id, meta) }))].map((item) => (
           <button

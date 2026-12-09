@@ -100,6 +100,15 @@
   --player: oklch(0.11 0.004 285.885);
 }
 
+@keyframes confetti-fall {
+  from {
+    transform: translateY(-10vh) rotate(0deg);
+  }
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+
 @keyframes eq {
   0%,
   100% {
