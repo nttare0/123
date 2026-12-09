@@ -12,11 +12,18 @@ import { useSettings } from "@/stores/settings"
 export function HomePage() {
   const { index, meta } = useCatalog()
   const homeCountry = useSettings((s) => s.homeCountry)
+  const medium = useSettings((s) => s.medium)
   const hideHeaderOnly = useSettings((s) => s.hideHeaderOnly)
   const detectedCountry = useDetectedCountry(!homeCountry)
-  const [category, setCategory] = React.useState("")
+  const [category, setCategory] = React.useState(medium === "radio" ? "radio" : "")
   const countryCode = homeCountry || detectedCountry
   const country = countryCode ? countryInfo(countryCode, meta) : null
+
+  // The device's chosen medium (TV/radio toggle in the header) is its default
+  // view: radio devices land on the radio feed, TV devices on "For you".
+  React.useEffect(() => {
+    setCategory(medium === "radio" ? "radio" : "")
+  }, [medium])
 
   const { channels, localCount } = React.useMemo(() => {
     const eligible = index.channels.filter(

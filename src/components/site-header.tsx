@@ -1,4 +1,4 @@
-import { Command, Menu, Monitor, Moon, Search, Sun } from "lucide-react"
+import { Command, Menu, Monitor, Moon, Radio, Search, Sun, Tv } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useTheme } from "next-themes"
 
@@ -8,11 +8,14 @@ import { Kbd } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
 import { useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
+import { useSettings } from "@/stores/settings"
 
 export function SiteHeader() {
   const navigate = useNavigate()
   const { theme, resolvedTheme, setTheme } = useTheme()
   const { toggleSidebar, open, openMobile, isMobile } = useSidebar()
+  const medium = useSettings((s) => s.medium)
+  const setSettings = useSettings((s) => s.set)
 
   const submit = (value: string) => {
     const query = value.trim()
@@ -68,10 +71,45 @@ export function SiteHeader() {
           Search
         </Button>
 
+        <div
+          className="ml-auto flex items-center gap-0.5 rounded-lg border p-0.5"
+          role="group"
+          aria-label="TV or radio"
+        >
+          <Button
+            variant={medium === "tv" ? "secondary" : "ghost"}
+            size="sm"
+            className="h-8 gap-1.5 px-2"
+            aria-pressed={medium === "tv"}
+            onClick={() => {
+              setSettings({ medium: "tv" })
+              navigate("/")
+            }}
+            data-tv-item=""
+          >
+            <Tv className="size-4" />
+            <span className="hidden text-xs font-medium lg:inline">TV</span>
+          </Button>
+          <Button
+            variant={medium === "radio" ? "secondary" : "ghost"}
+            size="sm"
+            className="h-8 gap-1.5 px-2"
+            aria-pressed={medium === "radio"}
+            onClick={() => {
+              setSettings({ medium: "radio" })
+              navigate("/browse?category=radio")
+            }}
+            data-tv-item=""
+          >
+            <Radio className="size-4" />
+            <span className="hidden text-xs font-medium lg:inline">Radio</span>
+          </Button>
+        </div>
+
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto size-9"
+          className="size-9"
           onClick={() => window.dispatchEvent(new CustomEvent("lth:open-palette"))}
           aria-label="Open command menu"
         >
