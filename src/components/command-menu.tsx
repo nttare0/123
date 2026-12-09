@@ -15,9 +15,10 @@ import {
   CommandShortcut,
 } from "@/components/ui/command"
 import { useCatalog } from "@/lib/catalog"
-import { countryInfo } from "@/lib/collections"
+import { countryInfo, isRadio } from "@/lib/collections"
 import { searchChannels } from "@/lib/search"
 import { useLibrary } from "@/stores/library"
+import { useSettings } from "@/stores/settings"
 
 interface CommandMenuProps {
   open: boolean
@@ -36,9 +37,12 @@ export function CommandMenu({ open, onOpenChange, onOpenSettings }: CommandMenuP
     if (!open) setQuery("")
   }, [open])
 
+  // Search stays in the viewer's medium — TV and radio never share a list.
+  const kind = useSettings((s) => s.medium) === "radio" ? "radio" : "tv"
+
   const results = React.useMemo(
-    () => (query.trim() ? searchChannels(index, query.trim(), 8) : []),
-    [index, query],
+    () => (query.trim() ? searchChannels(index, query.trim(), 8, kind) : []),
+    [index, kind, query],
   )
 
   const favouriteHits = React.useMemo(() => {
@@ -47,9 +51,9 @@ export function CommandMenu({ open, onOpenChange, onOpenSettings }: CommandMenuP
     return favorites
       .map((id) => index.byId.get(id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
-      .filter((c) => c.name.toLowerCase().includes(q))
+      .filter((c) => isRadio(c) === (kind === "radio") && c.name.toLowerCase().includes(q))
       .slice(0, 4)
-  }, [favorites, index.byId, query])
+  }, [favorites, index.byId, kind, query])
 
   const go = React.useCallback(
     (path: string) => {

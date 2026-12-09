@@ -18,6 +18,7 @@ export function BrowsePage() {
   const { index, meta } = useCatalog()
   const hideHeaderOnly = useSettings((s) => s.hideHeaderOnly)
   const homeCountry = useSettings((s) => s.homeCountry)
+  const medium = useSettings((s) => s.medium)
   const detectedCountry = useDetectedCountry(!homeCountry)
   const localCountry = homeCountry || detectedCountry
   const [params, setParams] = useSearchParams()
@@ -47,6 +48,10 @@ export function BrowsePage() {
     setParams(next, { replace: true })
   }
 
+  // TV and radio never share a list: the radio view (URL or device default)
+  // shows radio only; every other view shows TV only.
+  const viewRadio = category === "radio" || medium === "radio"
+
   const results = React.useMemo(
     () =>
       filterChannels(index, {
@@ -54,19 +59,20 @@ export function BrowsePage() {
         country,
         category,
         hideHeaderOnly,
+        kind: viewRadio ? "radio" : "tv",
         // Radio surfaces by location the way home ranks TV: the visitor's
         // own country first, then the rest of the world.
-        local: category === "radio" ? localCountry : "",
+        local: viewRadio ? localCountry : "",
       }),
-    [category, country, hideHeaderOnly, index, localCountry, query],
+    [category, country, hideHeaderOnly, index, localCountry, query, viewRadio],
   )
 
   const localCount = React.useMemo(
     () =>
-      category === "radio" && localCountry
+      viewRadio && localCountry
         ? results.filter((c) => c.country === localCountry).length
         : 0,
-    [category, localCountry, results],
+    [localCountry, results, viewRadio],
   )
 
   const categories = React.useMemo(
@@ -86,7 +92,7 @@ export function BrowsePage() {
   return (
     <div className="w-full min-w-0 space-y-6 px-4 py-6 sm:px-6 lg:px-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{category === "radio" ? "Radio stations" : "Browse"}</h1>
+        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{viewRadio ? "Radio stations" : "Browse"}</h1>
         <p className="text-xs text-muted-foreground tabular-nums">
           {results.length.toLocaleString()} channels
           {localCount && localCountry
