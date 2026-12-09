@@ -296,6 +296,10 @@ export function useHls({ src, videoRef, autoPlay = true, preferNative = false, o
     const onPlaying = () => {
       setStatus("playing")
       setBlockedByPolicy(false)
+      // Healthy again: drop any error overlay a watchdog or transient failure
+      // left behind, and let future failures notify again.
+      fatalRef.current = false
+      setError(null)
     }
     const onWaiting = () => setStatus((s) => (s === "error" ? s : "buffering"))
     const onPause = () => setStatus((s) => (s === "error" || s === "buffering" ? s : "paused"))

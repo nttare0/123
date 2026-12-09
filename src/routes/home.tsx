@@ -3,7 +3,7 @@ import * as React from "react"
 import { Spotlight } from "@/components/spotlight"
 import { ChannelGrid } from "@/components/channel/channel-grid"
 import { useCatalog } from "@/lib/catalog"
-import { HOME_CATEGORIES, categoryName, countryInfo } from "@/lib/collections"
+import { HOME_CATEGORIES, categoryName, countryInfo, isRadio } from "@/lib/collections"
 import { useDetectedCountry } from "@/lib/country"
 import { isListable, popularity } from "@/lib/search"
 import { cn } from "@/lib/utils"
@@ -26,8 +26,12 @@ export function HomePage() {
   }, [medium])
 
   const { channels, localCount } = React.useMemo(() => {
+    // TV and radio never share a list: the radio chip (or the device's radio
+    // default) shows radio only; everything else shows TV only.
+    const viewRadio = category === "radio" || medium === "radio"
     const eligible = index.channels.filter(
       (channel) => isListable(channel, hideHeaderOnly) &&
+        isRadio(channel) === viewRadio &&
         (!category || channel.categories.includes(category)),
     )
     const local = eligible.filter((channel) => channel.country === countryCode)
@@ -38,7 +42,7 @@ export function HomePage() {
     rest.sort(rank)
     // A single, bounded selection keeps Home calm; the full catalog is in Browse.
     return { channels: [...local, ...rest].slice(0, 24), localCount: local.length }
-  }, [category, countryCode, hideHeaderOnly, index.channels])
+  }, [category, countryCode, hideHeaderOnly, index.channels, medium])
 
   return (
     <main className="w-full min-w-0 pb-8">

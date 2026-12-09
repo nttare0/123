@@ -131,6 +131,8 @@ export interface Filters {
   hideHeaderOnly?: boolean
   /** Surface this country's channels first (the visitor's detected/selected country). */
   local?: string
+  /** Only one medium per list: TV and radio never mix. */
+  kind?: "tv" | "radio"
 }
 
 /** Can this channel produce at least one source a browser may actually load? */
@@ -154,6 +156,8 @@ export function filterChannels(index: CatalogIndex, filters: Filters): Channel[]
   const scored: { channel: Channel; score: number }[] = []
 
   for (const channel of index.channels) {
+    // TV and radio never share a list — every view is single-medium.
+    if (filters.kind && isRadio(channel) !== (filters.kind === "radio")) continue
     if (filters.country && channel.country !== filters.country) continue
     if (filters.category && !channel.categories.includes(filters.category)) continue
     if (!isListable(channel, hideHeaderOnly)) continue
@@ -184,9 +188,16 @@ export function filterChannels(index: CatalogIndex, filters: Filters): Channel[]
 }
 
 /** Fast top-N for the command palette. */
-export function searchChannels(index: CatalogIndex, query: string, limit = 8): Channel[] {
+export function searchChannels(
+  index: CatalogIndex,
+  query: string,
+  limit = 8,
+  kind?: "tv" | "radio",
+): Channel[] {
   const hits: { channel: Channel; score: number }[] = []
   for (const channel of index.channels) {
+    // TV and radio never share a list.
+    if (kind && isRadio(channel) !== (kind === "radio")) continue
     const score = scoreChannel(channel, query, index)
     if (score < 0) continue
     hits.push({ channel, score })

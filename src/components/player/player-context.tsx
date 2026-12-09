@@ -223,7 +223,22 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [hls.blockedByPolicy])
 
   /* --- dead-source watchdog ------------------------------------------- */
-  // Sources that "connect" but never produce video fail without ever raising
+  // Real playback progress is the source of truth. The status label can lag
+  // or race the element's events ("buffering" while frames already flow),
+  // which used to fail healthy sources over — so before declaring a source
+  // dead, check that media has actually stopped arriving.
+  const lastProgressRef = React.useRef(0)
+  React.useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const onTime = () => {
+      lastProgressRef.current = performance.now()
+    }
+    video.addEventListener("timeupdate", onTime)
+    return () => video.removeEventListener("timeupdate", onTime)
+  }, [])
+
+  // Sources that "connect" but never produce media fail without ever raising
   // an hls.js error — treat a silent source as broken after a grace period.
   React.useEffect(() => {
     startedRef.current = false
@@ -243,10 +258,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (!video || video.paused) return
       const now = statusRef.current
       if (now === "playing" || now === "paused" || now === "error") return
+      // Media arriving within the grace window means the stream is healthy,
+      // whatever the status label says.
+      if (video.currentTime > 0 && performance.now() - lastProgressRef.current < grace) return
       tryNextSource({
         kind: "network",
         title: "Stream is not responding",
-        detail: "This source connected but never produced video. It may be offline or overloaded.",
+        detail: "No audio or video has come through for a while. The broadcaster may be offline or overloaded.",
       })
     }, grace)
     return () => window.clearTimeout(timer)
