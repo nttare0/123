@@ -4,7 +4,7 @@ import type { Channel, Meta, SourceStats } from "@/lib/iptv/types"
 export const EAST_AFRICA = ["RW", "UG", "TZ", "KE", "BI", "CD", "SS", "ET", "SO", "ER", "DJ"]
 
 /** Categories worth their own row on the home screen. */
-export const HOME_CATEGORIES = ["news", "sports", "music", "movies"]
+export const HOME_CATEGORIES = ["news", "sports", "music", "movies", "radio"]
 
 export function countryInfo(code: string, meta: Meta): { name: string; flag: string } {
   if (code === "INT") return { name: "International", flag: "🌍" }
@@ -30,4 +30,9 @@ export function sourceStats(channel: Channel): SourceStats {
 /** A channel is playable when at least one source needs no custom request headers. */
 export function isPlayable(channel: Channel): boolean {
   return sourceStats(channel).clean
+}
+
+/** Audio-only internet radio stations (as opposed to TV channels). */
+export function isRadio(channel: Channel): boolean {
+  return channel.categories.includes("radio")
 }

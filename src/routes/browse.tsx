@@ -9,12 +9,17 @@ import { CountryPicker } from "@/components/country-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCatalog } from "@/lib/catalog"
+import { countryInfo } from "@/lib/collections"
+import { useDetectedCountry } from "@/lib/country"
 import { filterChannels } from "@/lib/search"
 import { useSettings } from "@/stores/settings"
 
 export function BrowsePage() {
   const { index, meta } = useCatalog()
   const hideHeaderOnly = useSettings((s) => s.hideHeaderOnly)
+  const homeCountry = useSettings((s) => s.homeCountry)
+  const detectedCountry = useDetectedCountry(!homeCountry)
+  const localCountry = homeCountry || detectedCountry
   const [params, setParams] = useSearchParams()
 
   const query = params.get("q") ?? ""
@@ -43,8 +48,25 @@ export function BrowsePage() {
   }
 
   const results = React.useMemo(
-    () => filterChannels(index, { query, country, category, hideHeaderOnly }),
-    [category, country, hideHeaderOnly, index, query],
+    () =>
+      filterChannels(index, {
+        query,
+        country,
+        category,
+        hideHeaderOnly,
+        // Radio surfaces by location the way home ranks TV: the visitor's
+        // own country first, then the rest of the world.
+        local: category === "radio" ? localCountry : "",
+      }),
+    [category, country, hideHeaderOnly, index, localCountry, query],
+  )
+
+  const localCount = React.useMemo(
+    () =>
+      category === "radio" && localCountry
+        ? results.filter((c) => c.country === localCountry).length
+        : 0,
+    [category, localCountry, results],
   )
 
   const categories = React.useMemo(
@@ -64,9 +86,12 @@ export function BrowsePage() {
   return (
     <div className="w-full min-w-0 space-y-6 px-4 py-6 sm:px-6 lg:px-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">Browse</h1>
+        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{category === "radio" ? "Radio stations" : "Browse"}</h1>
         <p className="text-xs text-muted-foreground tabular-nums">
           {results.length.toLocaleString()} channels
+          {localCount && localCountry
+            ? ` · ${localCount.toLocaleString()} from ${countryInfo(localCountry, meta).name} first`
+            : ""}
         </p>
       </div>
 

@@ -1,10 +1,13 @@
 import type { Channel, StreamSource } from "@/lib/iptv/types"
+import { isRadio } from "@/lib/collections"
 import { httpsOnly } from "@/stores/settings"
 
 /** Keep only sources allowed by browser transport and the user's header filter. */
 export function selectSources(channel: Channel, hideHeaderOnly: boolean): StreamSource[] {
   return channel.sources.filter((source) => {
-    if (httpsOnly() && !source.url.startsWith("https://")) return false
+    // Radio is an http-heavy medium: list every clean stream and let the
+    // player label insecure ones, same as the TV catalog's warnings.
+    if (httpsOnly() && !isRadio(channel) && !source.url.startsWith("https://")) return false
     if (hideHeaderOnly && (source.referrer || source.userAgent)) return false
     return true
   })

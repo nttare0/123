@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 
 import { usePlayer } from "@/components/player/player-context"
 import { Button } from "@/components/ui/button"
+import { isRadio } from "@/lib/collections"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -228,13 +229,16 @@ export function PlayerControls({
             </DropdownMenu>
           ) : null}
 
-          <Icon
-            label={isFullscreen ? "Exit fullscreen (f)" : "Fullscreen (f)"}
-            onClick={player.toggleFullscreen}
-            container={container}
-          >
-            {isFullscreen ? <Minimize /> : <Maximize />}
-          </Icon>
+          {/* Radio is audio — fullscreen/video chrome does not apply. */}
+          {!isRadio(channel) ? (
+            <Icon
+              label={isFullscreen ? "Exit fullscreen (f)" : "Fullscreen (f)"}
+              onClick={player.toggleFullscreen}
+              container={container}
+            >
+              {isFullscreen ? <Minimize /> : <Maximize />}
+            </Icon>
+          ) : null}
         </div>
       </div>
     </div>

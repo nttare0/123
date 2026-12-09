@@ -12,7 +12,7 @@ export function Seo() {
     try { id = decodeURIComponent(pathname.slice(7)) } catch { /* unknown URL */ }
     const channel = watch ? getChannel(id) : undefined
     const title = pathname === "/" ? "Vunta — Free live TV from around the world"
-      : pathname === "/browse" ? "Browse live TV channels | Vunta"
+      : pathname === "/browse" ? (search.includes("category=radio") ? "Radio stations | Vunta" : "Browse live TV channels | Vunta")
       : channel ? `${channel.name} — Watch live | Vunta`
       : pathname === "/sports" ? "Sports — live schedule | Vunta"
       : pathname === "/favourites" ? "Your favourites | Vunta" : "Page not found | Vunta"
