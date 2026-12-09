@@ -4,6 +4,8 @@ import { createJSONStorage, persist } from "zustand/middleware"
 export interface SettingsState {
   /** Country the home screen is built around. */
   homeCountry: string
+  /** The device's chosen medium — TV or radio — used as its default view. */
+  medium: "tv" | "radio"
   /** Start playback as soon as a channel is opened. */
   autoplay: boolean
   /** Try the next mirror automatically when a source fails. */
@@ -19,6 +21,7 @@ export interface SettingsState {
 
 const DEFAULTS = {
   homeCountry: "",
+  medium: "tv" as const,
   autoplay: true,
   autoFailover: true,
   hideHeaderOnly: true,
