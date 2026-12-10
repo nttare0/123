@@ -54,6 +54,18 @@ export function eventFor(kind: SeasonalKind): SeasonalEvent {
   return EVENTS.find((e) => e.kind === kind) ?? EVENTS[0]
 }
 
+/**
+ * The effective look. A "none" override (or none at all) falls through to
+ * the real date window: when an event is really live, no URL can hide it.
+ */
+export function effectiveEvent(
+  override: SeasonalOverride | null,
+  now: Date = new Date(),
+): SeasonalEvent | null {
+  if (override && override !== "none") return eventFor(override)
+  return currentEvent(now)
+}
+
 /** The clock crossed into a new year between two samples (midnight moment). */
 export function crossedNewYear(prev: Date | null, now: Date): boolean {
   return Boolean(prev) && prev!.getFullYear() < now.getFullYear()

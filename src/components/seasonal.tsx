@@ -3,10 +3,7 @@ import { useSearchParams } from "react-router-dom"
 
 import {
   crossedNewYear,
-  currentEvent,
-  eventFor,
-  markNyeSeen,
-  nyeSeen,
+  effectiveEvent,
   parseSeasonOverride,
   type SeasonalEvent,
   type SeasonalKind,
@@ -53,11 +50,7 @@ export function useSeasonalEvent(): SeasonalEvent | null {
     return () => window.clearInterval(id)
   }, [])
 
-  return React.useMemo(() => {
-    if (chosen === "none") return null
-    if (chosen) return eventFor(chosen)
-    return currentEvent()
-  }, [chosen, tick])
+  return React.useMemo(() => effectiveEvent(chosen), [chosen, tick])
 }
 
 /* Per-event look: greeting chip, top strip, big greeting and falling particles. */
@@ -183,56 +176,29 @@ export function SeasonalStrip({ event }: { event: SeasonalEvent | null }) {
 }
 
 /**
- * The festive welcome: greets you when you enter during an event. A preview
- * (?season=…) shows it every time; a real window shows it once a day, and
- * New Year keeps its midnight moment (once per year, per device).
+ * The festive welcome: greets you every time you enter during an event —
+ * nothing to skip and no way around it (a real event cannot be hidden by
+ * any URL). New Year also animates the midnight moment for sessions that
+ * are already open.
  */
 export function SeasonalBurst() {
   const event = useSeasonalEvent()
-  const override = useSeasonalOverride()
-  const preview = override !== null && override !== "none"
   const kind = event?.kind ?? null
   const [show, setShow] = React.useState(false)
 
   React.useEffect(() => {
     if (!kind) return
-
-    if (preview) {
-      setShow(true)
-      return
-    }
-
-    if (kind === "new-year") {
-      const maybeShow = () => {
-        const now = new Date()
-        if (currentEvent(now)?.kind !== "new-year") return
-        if (now.getMonth() !== 0 || now.getDate() !== 1) return
-        if (nyeSeen(now.getFullYear())) return
-        markNyeSeen(now.getFullYear())
-        setShow(true)
-      }
-
-      maybeShow()
-
-      let prev = new Date()
-      const id = window.setInterval(() => {
-        const now = new Date()
-        if (crossedNewYear(prev, now)) maybeShow()
-        prev = now
-      }, 20_000)
-      return () => window.clearInterval(id)
-    }
-
-    // Real windows: greet once per day per device.
-    const key = `seasonal:welcome:${kind}:${new Date().toISOString().slice(0, 10)}`
-    try {
-      if (sessionStorage.getItem(key)) return
-      sessionStorage.setItem(key, "1")
-    } catch {
-      /* private mode: just show it */
-    }
     setShow(true)
-  }, [kind, preview])
+
+    if (kind !== "new-year") return
+    let prev = new Date()
+    const id = window.setInterval(() => {
+      const now = new Date()
+      if (crossedNewYear(prev, now)) setShow(true)
+      prev = now
+    }, 20_000)
+    return () => window.clearInterval(id)
+  }, [kind])
 
   React.useEffect(() => {
     if (!show) return
@@ -242,7 +208,7 @@ export function SeasonalBurst() {
 
   if (!show || !event) return null
   const theme = THEMES[event.kind]
-  // The real burst fires on Jan 1; a December preview greets the incoming year.
+  // On Jan 1 the greeting shows the new year; a December entry greets the incoming one.
   const now = new Date()
   const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()
   const title = event.kind === "new-year" ? `Happy ${year} 🎉` : `${event.label} ${event.emoji}`

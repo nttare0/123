@@ -7,6 +7,7 @@ import assert from "node:assert/strict"
 import {
   crossedNewYear,
   currentEvent,
+  effectiveEvent,
   eventFor,
   parseSeasonOverride,
 } from "../src/lib/seasonal.ts"
@@ -45,4 +46,11 @@ assert.equal(crossedNewYear(new Date("2026-12-31T23:59:00"), new Date("2027-01-0
 assert.equal(crossedNewYear(new Date("2026-12-01T10:00:00"), new Date("2026-12-02T10:00:00")), false)
 assert.equal(crossedNewYear(null, new Date("2027-01-01T00:00:30")), false)
 
-console.log("seasonal: ok (26 assertions)")
+// — effectiveEvent: a live event cannot be hidden or bypassed —
+const xmasDay = new Date("2026-12-22T12:00:00")
+assert.equal(effectiveEvent("none", xmasDay)?.kind, "christmas", "?season=none cannot hide a live event")
+assert.equal(effectiveEvent(null, xmasDay)?.kind, "christmas")
+assert.equal(effectiveEvent("none", new Date("2026-12-10T12:00:00")), null, "quiet day stays quiet")
+assert.equal(effectiveEvent("halloween", new Date("2026-12-10T12:00:00"))?.kind, "halloween", "previews still force a look")
+
+console.log("seasonal: ok (30 assertions)")
