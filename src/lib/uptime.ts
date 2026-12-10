@@ -2,10 +2,10 @@
  * Real uptime data for the /status page.
  *
  * A GitHub Actions probe (scripts/uptime-probe.mjs) runs every 10 minutes,
- * records one check per service into a rolling JSON history, and the status
- * page turns that history into UptimeCard's props. Times and day keys are
- * UTC. Checks are approximate impact minutes: one failed check ≈ one probe
- * interval of impact.
+ * records one check per service into a rolling JSON history, and publishes
+ * that history to public/data/uptime.json on main once a day. The status
+ * page turns it into UptimeCard's props. Times and day keys are UTC. Checks
+ * are approximate impact minutes: one failed check ≈ one probe interval.
  */
 
 export interface DayRecord {
