@@ -37,6 +37,23 @@ export function currentEvent(now: Date = new Date()): SeasonalEvent | null {
   return EVENTS.find((e) => inWindow(now, e.from, e.to)) ?? null
 }
 
+/** Preview override: ?season=christmas|halloween|new-year|valentines|none */
+export type SeasonalOverride = SeasonalKind | "none"
+
+/** Accepts the URL value (also "newyear"); null when it names nothing. */
+export function parseSeasonOverride(param: string | null | undefined): SeasonalOverride | null {
+  if (!param) return null
+  const value = param.trim().toLowerCase()
+  if (value === "none") return "none"
+  const kind = value === "newyear" ? "new-year" : value
+  return (EVENTS.some((e) => e.kind === kind) ? kind : null) as SeasonalOverride | null
+}
+
+/** The event definition for a kind (kinds come from EVENTS). */
+export function eventFor(kind: SeasonalKind): SeasonalEvent {
+  return EVENTS.find((e) => e.kind === kind) ?? EVENTS[0]
+}
+
 /** The clock crossed into a new year between two samples (midnight moment). */
 export function crossedNewYear(prev: Date | null, now: Date): boolean {
   return Boolean(prev) && prev!.getFullYear() < now.getFullYear()

@@ -1,22 +1,57 @@
 import * as React from "react"
+import { useSearchParams } from "react-router-dom"
 
 import {
   crossedNewYear,
   currentEvent,
+  eventFor,
   markNyeSeen,
   nyeSeen,
+  parseSeasonOverride,
   type SeasonalEvent,
+  type SeasonalOverride,
 } from "@/lib/seasonal"
 import { cn } from "@/lib/utils"
 
-/** Recomputes the seasonal window every minute (so a midnight flip is seen live). */
+const OVERRIDE_KEY = "seasonal:override"
+
+function readStoredOverride(): SeasonalOverride | null {
+  try {
+    return parseSeasonOverride(sessionStorage.getItem(OVERRIDE_KEY))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The seasonal look: ?season= preview overrides (sticky for the tab, so
+ * navigating keeps the look; ?season=none returns to normal), otherwise
+ * the real date window. Recomputed every minute for the date path.
+ */
 export function useSeasonalEvent(): SeasonalEvent | null {
-  const [event, setEvent] = React.useState<SeasonalEvent | null>(() => currentEvent())
+  const [params] = useSearchParams()
+  const urlOverride = parseSeasonOverride(params.get("season"))
   React.useEffect(() => {
-    const id = window.setInterval(() => setEvent(currentEvent()), 60_000)
+    if (!urlOverride) return
+    try {
+      sessionStorage.setItem(OVERRIDE_KEY, urlOverride)
+    } catch {
+      /* ignore */
+    }
+  }, [urlOverride])
+  const chosen = urlOverride ?? readStoredOverride()
+
+  const [tick, setTick] = React.useState(0)
+  React.useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 60_000)
     return () => window.clearInterval(id)
   }, [])
-  return event
+
+  return React.useMemo(() => {
+    if (chosen === "none") return null
+    if (chosen) return eventFor(chosen)
+    return currentEvent()
+  }, [chosen, tick])
 }
 
 const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
@@ -80,9 +115,19 @@ const CONFETTI_COLORS = ["#dc2626", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899", 
  * if it is open, or on the first visit on New Year's Day.
  */
 export function NewYearBurst() {
+  const [params] = useSearchParams()
+  const override = parseSeasonOverride(params.get("season")) ?? readStoredOverride()
+  const preview = override === "new-year"
   const [show, setShow] = React.useState(false)
 
   React.useEffect(() => {
+    // Preview (?season=new-year): show the burst on demand, without ever
+    // consuming the once-a-year greeting.
+    if (preview) {
+      setShow(true)
+      return
+    }
+
     const maybeShow = () => {
       const now = new Date()
       if (currentEvent(now)?.kind !== "new-year") return
@@ -101,7 +146,7 @@ export function NewYearBurst() {
       prev = now
     }, 20_000)
     return () => window.clearInterval(id)
-  }, [])
+  }, [preview])
 
   React.useEffect(() => {
     if (!show) return
@@ -110,7 +155,9 @@ export function NewYearBurst() {
   }, [show])
 
   if (!show) return null
-  const year = new Date().getFullYear()
+  // The real burst fires on Jan 1; a December preview greets the incoming year.
+  const now = new Date()
+  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden"
