@@ -17,6 +17,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { buildMeta, mergeCatalog } from "../src/lib/iptv/merge.ts"
+import { compactChannel } from "../src/lib/iptv/normalize.ts"
 import type { Channel, RawBundle, RawCategory } from "../src/lib/iptv/types.ts"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -359,9 +360,11 @@ async function main() {
   const lightChannels = catalog.channels.map((channel) => {
     const { sources, website, ...rest } = channel
     streams[channel.id] = website ? { sources, website } : { sources }
-    return {
+    // Compact wire format: one-letter srcStats keys, empty arrays omitted.
+    // src/lib/iptv/normalize.ts expands records back to full Channel objects.
+    return compactChannel({
       ...rest,
-      sources: [],
+      sources,
       srcStats: {
         count: sources.length,
         topQuality: sources[0]?.quality ?? undefined,
@@ -369,7 +372,7 @@ async function main() {
         clean: sources.some((s) => !s.referrer && !s.userAgent),
         cleanHttps: sources.some((s) => !s.referrer && !s.userAgent && s.url.startsWith("https://")),
       },
-    }
+    })
   })
   const channelsDoc = { ...catalog, channels: lightChannels }
   const streamsDoc = { generatedAt, streams }

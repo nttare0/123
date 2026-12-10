@@ -15,9 +15,11 @@ export function Seo() {
       : pathname === "/browse" ? (search.includes("category=radio") ? "Radio stations | Vunta" : "Browse live TV channels | Vunta")
       : channel ? `${channel.name} — Watch live | Vunta`
       : pathname === "/sports" ? "Sports — live schedule | Vunta"
+      : pathname === "/status" ? "System status | Vunta"
       : pathname === "/favourites" ? "Your favourites | Vunta" : "Page not found | Vunta"
     const description = channel ? `Watch ${channel.name} live on Vunta. Stream availability depends on the broadcaster.`
       : pathname === "/sports" ? "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB."
+      : pathname === "/status" ? "Day-by-day health of Vunta's web app, playback, radio and party services."
       : "Live TV. Less noise. Your channels, worldwide."
     document.title = title
     const set = (selector: string, attribute: string, value: string) => document.querySelector(selector)?.setAttribute(attribute, value)

@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { expandStats } from "../src/lib/iptv/normalize.ts"
 
 // Give crawlers and link previews correct metadata before JavaScript runs.
 const html = await readFile("dist/index.html", "utf8")
@@ -56,10 +57,13 @@ const data = JSON.parse(await readFile("public/data/channels.json", "utf8")) as 
   channels: {
     id: string
     name: string
-    srcStats?: { count?: number; cleanHttps?: boolean }
+    srcStats?: Parameters<typeof expandStats>[0]
   }[]
 }
-const listable = data.channels.filter((c) => c.srcStats?.count && c.srcStats.cleanHttps)
+const listable = data.channels.filter((c) => {
+  const stats = expandStats(c.srcStats)
+  return stats?.count && stats.cleanHttps
+})
 
 const locs = [
   "https://zepvi.vercel.app/",

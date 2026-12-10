@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import type { Catalog, Channel, Meta } from "./iptv/types"
+import { normalizeChannel, type ShippedChannel } from "./iptv/normalize"
 import { buildIndex, type CatalogIndex } from "./search"
 
 const EMPTY_META: Meta = {
@@ -103,7 +104,8 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         ])
         if (cancelled) return
         setMeta(metaData as Meta)
-        setCatalog(catalogData as Catalog)
+        const doc = catalogData as Omit<Catalog, "channels"> & { channels: ShippedChannel[] }
+        setCatalog({ ...doc, channels: doc.channels.map(normalizeChannel) })
         setProgress(1)
         setStatus("ready")
       } catch (err) {
