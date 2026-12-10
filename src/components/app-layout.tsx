@@ -3,7 +3,7 @@ import { Outlet } from "react-router-dom"
 
 import { AppSidebar } from "@/components/app-sidebar"
 import { CommandMenu } from "@/components/command-menu"
-import { NewYearBurst } from "@/components/seasonal"
+import { SeasonalBurst, SeasonalStrip, useSeasonalEvent } from "@/components/seasonal"
 import { VideoStage } from "@/components/player/video-stage"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { SiteHeader } from "@/components/site-header"
@@ -13,6 +13,7 @@ import { useHotkeys } from "@/hooks/use-hotkeys"
 export function AppLayout() {
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const seasonal = useSeasonalEvent()
 
   const openSearch = React.useCallback(() => setSearchOpen(true), [])
   const openSettings = React.useCallback(() => setSettingsOpen(true), [])
@@ -32,6 +33,7 @@ export function AppLayout() {
 
   return (
     <SidebarProvider defaultOpen={false}>
+      <SeasonalStrip event={seasonal} />
       <AppSidebar onOpenSettings={openSettings} />
       <SidebarInset className="min-w-0">
         <SiteHeader />
@@ -39,7 +41,7 @@ export function AppLayout() {
       </SidebarInset>
 
       <VideoStage />
-      <NewYearBurst />
+      <SeasonalBurst />
 
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenSettings={openSettings} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />

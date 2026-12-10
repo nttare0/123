@@ -1,22 +1,110 @@
 import * as React from "react"
+import { useSearchParams } from "react-router-dom"
 
 import {
   crossedNewYear,
-  currentEvent,
-  markNyeSeen,
-  nyeSeen,
+  effectiveEvent,
+  parseSeasonOverride,
   type SeasonalEvent,
+  type SeasonalKind,
+  type SeasonalOverride,
 } from "@/lib/seasonal"
 import { cn } from "@/lib/utils"
 
-/** Recomputes the seasonal window every minute (so a midnight flip is seen live). */
-export function useSeasonalEvent(): SeasonalEvent | null {
-  const [event, setEvent] = React.useState<SeasonalEvent | null>(() => currentEvent())
+const OVERRIDE_KEY = "seasonal:override"
+
+function readStoredOverride(): SeasonalOverride | null {
+  try {
+    return parseSeasonOverride(sessionStorage.getItem(OVERRIDE_KEY))
+  } catch {
+    return null
+  }
+}
+
+/** The effective ?season= preview override (URL wins; sticky for the tab). */
+export function useSeasonalOverride(): SeasonalOverride | null {
+  const [params] = useSearchParams()
+  const urlOverride = parseSeasonOverride(params.get("season"))
   React.useEffect(() => {
-    const id = window.setInterval(() => setEvent(currentEvent()), 60_000)
+    if (!urlOverride) return
+    try {
+      sessionStorage.setItem(OVERRIDE_KEY, urlOverride)
+    } catch {
+      /* ignore */
+    }
+  }, [urlOverride])
+  return urlOverride ?? readStoredOverride()
+}
+
+/**
+ * The seasonal look: ?season= preview overrides (sticky for the tab;
+ * ?season=none returns to normal), otherwise the real date window.
+ * Recomputed every minute for the date path.
+ */
+export function useSeasonalEvent(): SeasonalEvent | null {
+  const chosen = useSeasonalOverride()
+
+  const [tick, setTick] = React.useState(0)
+  React.useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 60_000)
     return () => window.clearInterval(id)
   }, [])
-  return event
+
+  return React.useMemo(() => effectiveEvent(chosen), [chosen, tick])
+}
+
+/* Per-event look: greeting chip, top strip, big greeting and falling particles. */
+interface Theme {
+  chip: string
+  strip: string
+  subtitle: string
+  particles: { glyph: string | null; color: string }[]
+}
+
+const THEMES: Record<SeasonalKind, Theme> = {
+  christmas: {
+    chip: "bg-red-600 text-white",
+    strip: "bg-gradient-to-r from-red-600 via-green-500 to-red-600",
+    subtitle: "Wishing you warm holidays and great watching.",
+    particles: [
+      { glyph: "❄", color: "#ffffff" },
+      { glyph: "✦", color: "#bbf7d0" },
+      { glyph: "❅", color: "#e0f2fe" },
+    ],
+  },
+  halloween: {
+    chip: "bg-orange-600 text-white",
+    strip: "bg-gradient-to-r from-orange-500 via-purple-600 to-orange-500",
+    subtitle: "Spooky good watching tonight.",
+    particles: [
+      { glyph: "🦇", color: "" },
+      { glyph: "✦", color: "#fdba74" },
+      { glyph: "✦", color: "#d8b4fe" },
+    ],
+  },
+  "new-year": {
+    chip: "bg-amber-500 text-white",
+    strip: "bg-gradient-to-r from-amber-400 via-pink-500 to-sky-500",
+    subtitle: "Wishing you a great year of watching.",
+    particles: [
+      { glyph: null, color: "#dc2626" },
+      { glyph: null, color: "#f59e0b" },
+      { glyph: null, color: "#22c55e" },
+      { glyph: null, color: "#3b82f6" },
+      { glyph: null, color: "#ec4899" },
+      { glyph: null, color: "#a855f7" },
+    ],
+  },
+  valentines: {
+    chip: "bg-pink-600 text-white",
+    strip: "bg-gradient-to-r from-rose-500 via-pink-500 to-rose-500",
+    subtitle: "Sharing the love with great channels.",
+    particles: [
+      { glyph: "♥", color: "#fb7185" },
+      { glyph: "♥", color: "#f9a8d4" },
+      { glyph: "❤", color: "#fecdd3" },
+    ],
+  },
 }
 
 const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
@@ -50,12 +138,15 @@ const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
   ),
 }
 
-/** A tiny event hat for the brand tile. Parent must be relative. */
+/** An event hat for the brand tile. Parent must be relative. */
 export function SeasonalHat({ event, className }: { event: SeasonalEvent | null; className?: string }) {
   if (!event) return null
   return (
     <span
-      className={cn("pointer-events-none absolute -top-2.5 -right-2 z-10 size-5 rotate-[18deg]", className)}
+      className={cn(
+        "pointer-events-none absolute -top-3 -right-2.5 z-10 size-7 rotate-[18deg] drop-shadow-md",
+        className,
+      )}
       aria-hidden
     >
       {HATS[event.hat]}
@@ -63,45 +154,51 @@ export function SeasonalHat({ event, className }: { event: SeasonalEvent | null;
   )
 }
 
-/** A quiet pill that names the current seasonal moment. */
+/** The festive greeting chip — vibrant so it reads at a glance. */
 export function SeasonalBadge({ event }: { event: SeasonalEvent }) {
   return (
-    <p className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+    <p
+      className={cn(
+        "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-white shadow-md",
+        THEMES[event.kind].chip,
+      )}
+    >
       <span aria-hidden>{event.emoji}</span>
       {event.label}
     </p>
   )
 }
 
-const CONFETTI_COLORS = ["#dc2626", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7"]
+/** A thin festive gradient across the very top of the window. */
+export function SeasonalStrip({ event }: { event: SeasonalEvent | null }) {
+  if (!event) return null
+  return <div aria-hidden className={cn("fixed inset-x-0 top-0 z-[70] h-1.5", THEMES[event.kind].strip)} />
+}
 
 /**
- * Once per year (per device), the app wishes a happy new year — at midnight
- * if it is open, or on the first visit on New Year's Day.
+ * The festive welcome: greets you every time you enter during an event —
+ * nothing to skip and no way around it (a real event cannot be hidden by
+ * any URL). New Year also animates the midnight moment for sessions that
+ * are already open.
  */
-export function NewYearBurst() {
+export function SeasonalBurst() {
+  const event = useSeasonalEvent()
+  const kind = event?.kind ?? null
   const [show, setShow] = React.useState(false)
 
   React.useEffect(() => {
-    const maybeShow = () => {
-      const now = new Date()
-      if (currentEvent(now)?.kind !== "new-year") return
-      if (now.getMonth() !== 0 || now.getDate() !== 1) return
-      if (nyeSeen(now.getFullYear())) return
-      markNyeSeen(now.getFullYear())
-      setShow(true)
-    }
+    if (!kind) return
+    setShow(true)
 
-    maybeShow()
-
+    if (kind !== "new-year") return
     let prev = new Date()
     const id = window.setInterval(() => {
       const now = new Date()
-      if (crossedNewYear(prev, now)) maybeShow()
+      if (crossedNewYear(prev, now)) setShow(true)
       prev = now
     }, 20_000)
     return () => window.clearInterval(id)
-  }, [])
+  }, [kind])
 
   React.useEffect(() => {
     if (!show) return
@@ -109,8 +206,12 @@ export function NewYearBurst() {
     return () => window.clearTimeout(t)
   }, [show])
 
-  if (!show) return null
-  const year = new Date().getFullYear()
+  if (!show || !event) return null
+  const theme = THEMES[event.kind]
+  // On Jan 1 the greeting shows the new year; a December entry greets the incoming one.
+  const now = new Date()
+  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()
+  const title = event.kind === "new-year" ? `Happy ${year} 🎉` : `${event.label} ${event.emoji}`
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden"
@@ -118,27 +219,36 @@ export function NewYearBurst() {
       aria-live="polite"
     >
       <div className="absolute inset-0 bg-black/45" aria-hidden />
-      {Array.from({ length: 28 }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="absolute top-0 w-2 rounded-sm motion-safe:animate-[confetti-fall_linear_infinite]"
-          style={{
-            left: `${(i * 37) % 100}%`,
-            height: 10 + (i % 3) * 6,
-            background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-            animationDuration: `${2.8 + (i % 5) * 0.7}s`,
-            animationDelay: `${(i % 7) * 0.4}s`,
-          }}
-        />
-      ))}
+      {Array.from({ length: 30 }, (_, i) => {
+        const spec = theme.particles[i % theme.particles.length]
+        return (
+          <span
+            key={i}
+            aria-hidden
+            className={cn(
+              "absolute top-0 motion-safe:animate-[confetti-fall_linear_infinite]",
+              spec.glyph ? "text-2xl leading-none" : "w-2 rounded-sm",
+            )}
+            style={{
+              left: `${(i * 37) % 100}%`,
+              ...(spec.glyph
+                ? { color: spec.color || undefined }
+                : { height: 10 + (i % 3) * 6, background: spec.color }),
+              animationDuration: `${2.8 + (i % 5) * 0.7}s`,
+              animationDelay: `${(i % 7) * 0.4}s`,
+            }}
+          >
+            {spec.glyph}
+          </span>
+        )
+      })}
       <button
         type="button"
         onClick={() => setShow(false)}
-        className="relative rounded-2xl border bg-background px-10 py-8 text-center shadow-2xl"
+        className="relative rounded-3xl border bg-background px-12 py-10 text-center shadow-2xl"
       >
-        <div className="text-3xl font-semibold tracking-tight">Happy {year} 🎉</div>
-        <div className="mt-1.5 text-sm text-muted-foreground">Wishing you a great year of watching.</div>
+        <div className="text-4xl font-bold tracking-tight">{title}</div>
+        <div className="mt-2 text-sm text-muted-foreground">{theme.subtitle}</div>
       </button>
     </div>
   )
