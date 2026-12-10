@@ -1,71 +1,93 @@
-import UptimeCard, { type UptimeService } from "@/components/ui/uptime-card"
+import * as React from "react"
+import UptimeCard from "@/components/ui/uptime-card"
+import { toCardServices, todayKey, type UptimeDoc } from "@/lib/uptime"
 
-/** Sample history so every state is visible; swap in real data when we have it. */
-const SERVICES: UptimeService[] = [
-  {
-    name: "Web app",
-    incidents: {
-      55: {
-        title: "Slow first loads after a deploy",
-        status: "degraded",
-        minutes: 12,
-        updates: [
-          { time: "11:05", label: "Investigating", note: "First paint doubled for some regions." },
-          { time: "11:17", label: "Resolved", note: "Rolled back the asset split." },
-        ],
-      },
-    },
-  },
-  {
-    name: "Playback",
-    incidents: {
-      31: {
-        title: "Streams failing to start",
-        status: "down",
-        minutes: 24,
-        updates: [
-          { time: "20:10", label: "Investigating" },
-          { time: "20:22", label: "Identified", note: "A bad cache rule poisoned channel data." },
-          { time: "20:34", label: "Resolved", note: "Purged the cache; playback recovered." },
-        ],
-      },
-    },
-  },
-  {
-    name: "Radio",
-    missing: 8,
-    incidents: {
-      12: {
-        title: "Station list not refreshing",
-        status: "degraded",
-        minutes: 35,
-        updates: [
-          { time: "08:40", label: "Monitoring", note: "Upstream playlist lagging." },
-          { time: "09:15", label: "Resolved" },
-        ],
-      },
-    },
-  },
-  { name: "Parties" },
-]
+/**
+ * Live status: a GitHub Actions probe records real checks every 10 minutes
+ * into the `uptime` data branch (see scripts/uptime-probe.mjs), and this
+ * page turns that history into the card. Falls back across raw.githubusercontent
+ * and the GitHub API; honest about "no data yet" rather than faking bars.
+ */
+const RAW_URL = "https://raw.githubusercontent.com/nttare0/123/uptime/public/data/uptime.json"
+const API_URL = "https://api.github.com/repos/nttare0/123/contents/public/data/uptime.json?ref=uptime"
+
+async function fetchHistory(): Promise<UptimeDoc | "pending" | "unavailable"> {
+  try {
+    const res = await fetch(RAW_URL, { signal: AbortSignal.timeout(15_000) })
+    if (res.ok) return (await res.json()) as UptimeDoc
+    if (res.status !== 404) throw new Error(`HTTP ${res.status}`)
+  } catch {
+    /* fall through to the API */
+  }
+  try {
+    const res = await fetch(API_URL, {
+      headers: { Accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (res.status === 404) return "pending"
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const payload = (await res.json()) as { content?: string }
+    if (!payload.content) return "pending"
+    const json = new TextDecoder().decode(
+      Uint8Array.from(atob(payload.content.replace(/\n/g, "")), (c) => c.charCodeAt(0)),
+    )
+    return JSON.parse(json) as UptimeDoc
+  } catch {
+    return "unavailable"
+  }
+}
 
 export function StatusPage() {
+  const [history, setHistory] = React.useState<UptimeDoc | "loading" | "pending" | "unavailable">(
+    "loading",
+  )
+  React.useEffect(() => {
+    let alive = true
+    void fetchHistory().then((doc) => alive && setHistory(doc))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const services =
+    history !== "loading" && history !== "pending" && history !== "unavailable"
+      ? toCardServices(history, 90, todayKey())
+      : []
+
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="font-semibold text-2xl">System status</h1>
       <p className="mt-1 text-muted-foreground text-sm">
-        Health of Vunta's moving parts, day by day.
+        Real checks of Vunta's moving parts, recorded every 10 minutes.
       </p>
-      <UptimeCard
-        className="mt-6"
-        days={90}
-        endDate={new Date().toISOString().slice(0, 10)}
-        services={SERVICES}
-        title="Vunta"
-      />
-      <p className="mt-3 text-muted-foreground text-xs">
-        Sample data — shows how Vunta reports service health.
-      </p>
+      {history === "loading" && (
+        <p className="mt-6 text-muted-foreground text-sm">Loading live status…</p>
+      )}
+      {history === "pending" && (
+        <p className="mt-6 text-muted-foreground text-sm">
+          Waiting for the first probe run — bars appear within minutes of the first check.
+        </p>
+      )}
+      {history === "unavailable" && (
+        <p className="mt-6 text-muted-foreground text-sm">
+          Live status is temporarily unavailable. The checks keep running; refresh shortly.
+        </p>
+      )}
+      {services.length > 0 && (
+        <>
+          <UptimeCard
+            className="mt-6"
+            days={90}
+            endDate={todayKey()}
+            services={services}
+            title="Vunta"
+          />
+          <p className="mt-3 text-muted-foreground text-xs">
+            Probes every 10 minutes · 90-day history · times UTC · sampled streams follow
+            broadcaster availability.
+          </p>
+        </>
+      )}
     </div>
   )
 }

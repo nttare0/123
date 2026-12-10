@@ -1,0 +1,44 @@
+name: Uptime probe
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uptime-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The history lives on its own data branch so probe commits never
+      # trigger site builds; the probe script itself always comes from main.
+      - name: Check out the uptime data branch
+        run: |
+          git fetch origin uptime:uptime 2>/dev/null || git branch uptime origin/main
+          git checkout uptime
+          git checkout main -- scripts/uptime-probe.mjs
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Probe the services
+        run: node scripts/uptime-probe.mjs
+
+      - name: Record the result
+        run: |
+          git add public/data/uptime.json
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git -c user.name="uptime-bot" -c user.email="uptime-bot@users.noreply.github.com" commit -m "uptime: probe data"
+            git push origin uptime
+          fi
