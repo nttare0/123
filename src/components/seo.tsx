@@ -1,29 +1,49 @@
 import * as React from "react"
 import { useLocation } from "react-router-dom"
 import { useCatalog } from "@/lib/catalog"
-import { titles, descriptions, channelTitles, channelDescription } from "@/lib/seo-meta"
+import { catalogCountryCount, countryTvChannels, radioCount } from "@/lib/collections"
+import {
+  titles,
+  descriptions,
+  browseTitle,
+  browseDescription,
+  radioTitle,
+  radioDescription,
+  homeDescription,
+  countrySlug,
+  countryTitle,
+  countryDescription,
+  channelTitles,
+  channelDescription,
+} from "@/lib/seo-meta"
 
 /** Route metadata for JS-capable crawlers. Legal pages are static HTML. */
 export function Seo() {
   const { pathname, search } = useLocation()
-  const { getChannel, index } = useCatalog()
+  const { getChannel, index, meta } = useCatalog()
   React.useEffect(() => {
     const watch = pathname.startsWith("/watch/")
     let id = ""
     try { id = decodeURIComponent(pathname.slice(7)) } catch { /* unknown URL */ }
     const channel = watch ? getChannel(id) : undefined
+    const tvSlug = pathname.startsWith("/tv/") ? pathname.slice(4) : ""
+    const tvCountry = tvSlug ? meta.countries.find((c) => countrySlug(c.name) === tvSlug) : undefined
+    const tvCount = tvCountry ? countryTvChannels(tvCountry.code, index.channels).length : 0
+    const countries = catalogCountryCount(index.channels)
     const title = pathname === "/" ? titles.home
-      : pathname === "/browse" ? (search.includes("category=radio") ? titles.radio : titles.browse)
+      : pathname === "/browse" ? (search.includes("category=radio") ? radioTitle(radioCount(index.channels)) : browseTitle(countries))
       : channel ? channelTitles(index.channels).get(channel.id) ?? `Watch ${channel.name} Live Free — Vunta`
+      : tvCountry ? countryTitle(tvCountry.name, tvCount)
       : pathname === "/sports" ? titles.sports
       : pathname === "/status" ? titles.status
       : pathname === "/favourites" ? titles.favourites : titles.notFound
     const description = channel ? channelDescription(channel.name)
+      : tvCountry ? countryDescription(tvCountry.name, tvCount)
       : pathname === "/sports" ? descriptions.sports
       : pathname === "/status" ? descriptions.status
-      : pathname === "/browse" ? (search.includes("category=radio") ? descriptions.radio : descriptions.browse)
+      : pathname === "/browse" ? (search.includes("category=radio") ? radioDescription : browseDescription(countries))
       : pathname === "/favourites" ? descriptions.favourites
-      : pathname === "/" ? descriptions.home
+      : pathname === "/" ? homeDescription(countries)
       : descriptions.notFound
     document.title = title
     const set = (selector: string, attribute: string, value: string) => document.querySelector(selector)?.setAttribute(attribute, value)
@@ -45,7 +65,7 @@ export function Seo() {
     set('meta[property="og:url"]', 'content', canonical)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.append(robots) }
-    robots.content = pathname === "/" || pathname === "/sports" || (pathname === "/browse" && !search) || (watch && channel) ? "index,follow" : "noindex,follow"
+    robots.content = pathname === "/" || pathname === "/sports" || (pathname === "/browse" && !search) || (watch && channel) || Boolean(tvCountry) ? "index,follow" : "noindex,follow"
 
     // Route-level structured data (schema.org) so search engines and
     // AI assistants understand what each page is.
