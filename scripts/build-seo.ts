@@ -33,7 +33,7 @@ await writeFile(
   shell({
     title: "Sports — live schedule | Vunta",
     description:
-      "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB.",
+      "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search.",
     path: "/sports",
   }),
 )
@@ -65,21 +65,24 @@ const listable = data.channels.filter((c) => {
   return stats?.count && stats.cleanHttps
 })
 
-const locs = [
-  "https://zepvi.vercel.app/",
-  "https://zepvi.vercel.app/browse",
-  "https://zepvi.vercel.app/sports",
-  "https://zepvi.vercel.app/terms.html",
-  "https://zepvi.vercel.app/privacy.html",
-  "https://zepvi.vercel.app/cookies.html",
-  ...listable.map((c) => `https://zepvi.vercel.app/watch/${c.id}`),
+// Each production URL gets its own sitemap listing its own URLs.
+const pages = [
+  "/",
+  "/browse",
+  "/sports",
+  "/terms.html",
+  "/privacy.html",
+  "/cookies.html",
+  ...listable.map((c) => `/watch/${c.id}`),
 ]
-if (locs.length < 8000) throw new Error(`sitemap suspiciously small: ${locs.length} URLs`)
-const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locs
-  .map((l) => `<url><loc>${esc(l)}</loc></url>`)
-  .join("\n")}\n</urlset>\n`
-await writeFile("dist/sitemap.xml", xml)
-console.log(`sitemap.xml: ${locs.length} URLs`)
+if (pages.length < 8000) throw new Error(`sitemap suspiciously small: ${pages.length} URLs`)
+const xml = (origin: string) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
+    .map((p) => `<url><loc>${esc(origin + p)}</loc></url>`)
+    .join("\n")}\n</urlset>\n`
+await writeFile("dist/sitemap.xml", xml("https://zepvi.vercel.app"))
+await writeFile("dist/sitemap-vunta.xml", xml("https://vunta.vercel.app"))
+console.log(`sitemap.xml: ${pages.length} URLs per host`)
 
 // Prerender watch pages in batches to avoid file-descriptor exhaustion.
 for (let i = 0; i < listable.length; i += 500) {

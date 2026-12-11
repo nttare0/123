@@ -10,6 +10,16 @@
   ],
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "has": [{ "type": "host", "value": "vunta.vercel.app" }],
+      "destination": "/sitemap-vunta.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "has": [{ "type": "host", "value": "vunta.vercel.app" }],
+      "destination": "/robots-vunta.txt"
+    },
+    {
       "source": "/browse",
       "destination": "/browse/index.html"
     },
