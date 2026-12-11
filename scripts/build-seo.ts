@@ -80,7 +80,7 @@ const xml = (origin: string) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
     .map((p) => `<url><loc>${esc(origin + p)}</loc></url>`)
     .join("\n")}\n</urlset>\n`
-await writeFile("dist/sitemap.xml", xml("https://zepvi.vercel.app"))
+await writeFile("dist/sitemap-zepvi.xml", xml("https://zepvi.vercel.app"))
 await writeFile("dist/sitemap-vunta.xml", xml("https://vunta.vercel.app"))
 console.log(`sitemap.xml: ${pages.length} URLs per host`)
 
