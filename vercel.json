@@ -20,6 +20,14 @@
       "destination": "/robots-vunta.txt"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/sitemap-zepvi.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/robots-zepvi.txt"
+    },
+    {
       "source": "/browse",
       "destination": "/browse/index.html"
     },
