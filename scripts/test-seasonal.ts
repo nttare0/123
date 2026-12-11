@@ -1,0 +1,56 @@
+/**
+ * Seasonal override tests: URL parsing, event mapping and the date windows
+ * the preview overrides sit on top of.
+ */
+import assert from "node:assert/strict"
+
+import {
+  crossedNewYear,
+  currentEvent,
+  effectiveEvent,
+  eventFor,
+  parseSeasonOverride,
+} from "../src/lib/seasonal.ts"
+
+// — parseSeasonOverride —
+assert.equal(parseSeasonOverride("christmas"), "christmas")
+assert.equal(parseSeasonOverride("halloween"), "halloween")
+assert.equal(parseSeasonOverride("valentines"), "valentines")
+assert.equal(parseSeasonOverride("new-year"), "new-year")
+assert.equal(parseSeasonOverride("newyear"), "new-year", "the alias parses too")
+assert.equal(parseSeasonOverride("NEW-YEARS "), null)
+assert.equal(parseSeasonOverride("NewYear"), "new-year", "case-insensitive")
+assert.equal(parseSeasonOverride("none"), "none")
+assert.equal(parseSeasonOverride("xmas"), null)
+assert.equal(parseSeasonOverride(null), null)
+assert.equal(parseSeasonOverride(""), null)
+
+// — eventFor —
+assert.equal(eventFor("christmas").hat, "santa")
+assert.equal(eventFor("halloween").hat, "witch")
+assert.equal(eventFor("new-year").hat, "party")
+assert.equal(eventFor("valentines").hat, "heart")
+assert.equal(eventFor("christmas").label, "Merry Christmas")
+
+// — the date windows —
+assert.equal(currentEvent(new Date("2026-12-22T12:00:00"))?.kind, "christmas")
+assert.equal(currentEvent(new Date("2026-12-31T23:59:00"))?.kind, "new-year", "New Year wins Dec 31")
+assert.equal(currentEvent(new Date("2027-01-01T00:01:00"))?.kind, "new-year")
+assert.equal(currentEvent(new Date("2026-10-31T20:00:00"))?.kind, "halloween")
+assert.equal(currentEvent(new Date("2026-02-14T09:00:00"))?.kind, "valentines")
+assert.equal(currentEvent(new Date("2026-12-10T12:00:00")), null, "quiet day shows nothing")
+assert.equal(currentEvent(new Date("2026-12-27T12:00:00")), null, "window ends cleanly")
+
+// — midnight crossing —
+assert.equal(crossedNewYear(new Date("2026-12-31T23:59:00"), new Date("2027-01-01T00:00:30")), true)
+assert.equal(crossedNewYear(new Date("2026-12-01T10:00:00"), new Date("2026-12-02T10:00:00")), false)
+assert.equal(crossedNewYear(null, new Date("2027-01-01T00:00:30")), false)
+
+// — effectiveEvent: a live event cannot be hidden or bypassed —
+const xmasDay = new Date("2026-12-22T12:00:00")
+assert.equal(effectiveEvent("none", xmasDay)?.kind, "christmas", "?season=none cannot hide a live event")
+assert.equal(effectiveEvent(null, xmasDay)?.kind, "christmas")
+assert.equal(effectiveEvent("none", new Date("2026-12-10T12:00:00")), null, "quiet day stays quiet")
+assert.equal(effectiveEvent("halloween", new Date("2026-12-10T12:00:00"))?.kind, "halloween", "previews still force a look")
+
+console.log("seasonal: ok (30 assertions)")

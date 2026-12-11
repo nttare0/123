@@ -1,0 +1,56 @@
+name: Uptime probe
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uptime-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Probe state between runs lives in the Actions cache: the history
+      # file is restored, updated by the probe and saved back, and only
+      # committed to main once a day so the site is not rebuilt every
+      # 10 minutes. Today's bars therefore lag by up to a day.
+      - name: Restore probe state
+        uses: actions/cache/restore@v4
+        with:
+          path: public/data/uptime.json
+          key: uptime-history-${{ github.run_id }}
+          restore-keys: |
+            uptime-history-
+
+      - name: Probe the services
+        run: node scripts/uptime-probe.mjs
+
+      - name: Save probe state
+        uses: actions/cache/save@v4
+        with:
+          path: public/data/uptime.json
+          key: uptime-history-${{ github.run_id }}
+
+      - name: Publish the daily history to main
+        run: |
+          committed=$(git show HEAD:public/data/uptime.json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log((JSON.parse(d).generatedAt??"").slice(0,10))}catch{console.log("")}})')
+          today=$(date -u +%F)
+          if [ "$committed" = "$today" ]; then
+            echo "already published today"
+          else
+            git add public/data/uptime.json
+            git -c user.name="uptime-bot" -c user.email="uptime-bot@users.noreply.github.com" commit -m "uptime: daily history"
+            git push origin HEAD:main
+          fi

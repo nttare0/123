@@ -71,7 +71,7 @@ export interface MergeStats {
 
 export function mergeCatalog(
   raw: Partial<RawBundle>,
-  options: { generatedAt?: string; source?: string; upstream?: string } = {},
+  options: { generatedAt?: string } = {},
 ): { catalog: Catalog; stats: MergeStats } {
   const channelsById = new Map((raw.channels ?? []).map((c) => [c.id, c]))
   const blocked = new Set(
@@ -180,8 +180,6 @@ export function mergeCatalog(
   return {
     catalog: {
       generatedAt: options.generatedAt ?? new Date().toISOString(),
-      source: options.source ?? "iptv-org",
-      upstream: options.upstream ?? "https://github.com/iptv-org/iptv",
       channels: list,
     },
     stats,

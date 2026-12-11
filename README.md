@@ -20,7 +20,7 @@ Free live TV and radio in your browser — [zepvi.vercel.app](https://zepvi.verc
 - ~10,500 live TV channels and 4,200+ radio stations across 185 countries
 - Stream types: **HLS**, **MPEG-DASH**, **MP4/TS files** and **MP3/AAC** radio — the player shows which type it is using
 - Search, country and category filters, favourites and history
-- Sports schedule (TheSportsDB / API-Football) and movie & anime picks
+- Sports schedule and movie & anime picks
 - Watch parties: synchronised playback and chat, browser-to-browser (WebRTC) — nothing stored on a server
 - Light/dark themes, command palette (⌘K), keyboard/remote friendly, installable as a web app
 
@@ -33,13 +33,7 @@ npm ci
 npm run dev
 ```
 
-The channel catalog snapshot ships in `public/data/` — no API keys or backend needed. `npm run data:sync` refreshes it from the community sources.
-
-## Where the data comes from
-
-- Channels: [iptv-org](https://github.com/iptv-org/iptv) (CC0)
-- Radio: [radio-playlists](https://github.com/AlonDrilich/radio-playlists) (CC0, built from [Radio Browser](https://www.radio-browser.info))
-- Sports: [TheSportsDB](https://www.thesportsdb.com/free_sports_api) · Picks: Cinemeta, Kitsu
+The channel catalog snapshot ships in `public/data/` — no API keys or backend needed. `npm run data:sync` refreshes it from upstream catalogs.
 
 Vunta only links to publicly listed streams; availability depends entirely on the broadcaster.
 

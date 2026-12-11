@@ -1,6 +1,8 @@
 import * as React from "react"
+import { useNavigate } from "react-router-dom"
 
 import { CountryPicker } from "@/components/country-picker"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -51,6 +53,7 @@ export function SettingsDialog({
   const settings = useSettings()
   const set = useSettings((s) => s.set)
   const { index, generatedAt } = useCatalog()
+  const navigate = useNavigate()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -101,6 +104,21 @@ export function SettingsDialog({
               checked={settings.hideHeaderOnly}
               onCheckedChange={(hideHeaderOnly) => set({ hideHeaderOnly })}
             />
+          </Row>
+        </div>
+
+        <div className="border-t px-5 py-1">
+          <Row title="System status" description="See how Vunta's services are doing right now.">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false)
+                navigate("/status")
+              }}
+            >
+              Check status
+            </Button>
           </Row>
         </div>
 
