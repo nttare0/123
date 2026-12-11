@@ -6,5 +6,9 @@
 const KNOWN_PATHS = ["/", "/browse", "/favourites", "/sports", "/status"]
 
 export function isKnownAppPath(pathname: string): boolean {
-  return KNOWN_PATHS.includes(pathname) || /^\/watch\/[^/]+$/.test(pathname)
+  return (
+    KNOWN_PATHS.includes(pathname) ||
+    /^\/watch\/[^/]+$/.test(pathname) ||
+    /^\/tv\/[^/]+$/.test(pathname)
+  )
 }

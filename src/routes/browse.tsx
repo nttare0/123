@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Search, X } from "lucide-react"
-import { useSearchParams } from "react-router-dom"
+import { useSearchParams, Link } from "react-router-dom"
 
 import { track } from "@vercel/analytics/react"
 
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCatalog } from "@/lib/catalog"
 import { countryInfo } from "@/lib/collections"
+import { countrySlug } from "@/lib/seo-meta"
 import { useDetectedCountry } from "@/lib/country"
 import { filterChannels } from "@/lib/search"
 import { useSettings } from "@/stores/settings"
@@ -171,6 +172,15 @@ export function BrowsePage() {
           >
             Clear
           </Button>
+        ) : null}
+
+        {country ? (
+          <Link
+            to={`/tv/${countrySlug(countryInfo(country, meta).name)}`}
+            className="ml-auto text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Full {countryInfo(country, meta).name} TV page
+          </Link>
         ) : null}
       </div>
 

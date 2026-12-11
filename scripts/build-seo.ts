@@ -1,6 +1,17 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { expandStats } from "../src/lib/iptv/normalize.ts"
-import { titles, descriptions, channelTitles, channelDescription } from "../src/lib/seo-meta.ts"
+import { countryTvChannels, catalogCountryCount } from "../src/lib/collections.ts"
+import {
+  titles,
+  descriptions,
+  browseTitle,
+  browseDescription,
+  channelTitles,
+  channelDescription,
+  countrySlug,
+  countryTitle,
+  countryDescription,
+} from "../src/lib/seo-meta.ts"
 
 // Give crawlers and link previews correct metadata before JavaScript runs.
 const html = await readFile("dist/index.html", "utf8")
@@ -27,6 +38,52 @@ const shell = (opts: { title: string; description: string; path: string }): stri
   return doc
 }
 
+// Every channel watch page the default browse listing shows (count > 0 and
+// at least one clean HTTPS source — the same srcStats predicate as search):
+// prerendered titles/descriptions plus a sitemap, so Google Search Console
+// sees real per-page metadata on the first crawl instead of a blank SPA shell.
+const data = JSON.parse(await readFile("public/data/channels.json", "utf8")) as {
+  channels: {
+    id: string
+    name: string
+    country: string
+    categories: string[]
+    srcStats?: Parameters<typeof expandStats>[0]
+  }[]
+}
+// Expand the compact stats first: the collections helpers read the
+// expanded shape, which is what the runtime catalog carries.
+const expanded = data.channels.map((c) => ({ ...c, srcStats: expandStats(c.srcStats) }))
+const listable = expanded.filter((c) => {
+  const stats = c.srcStats
+  return stats?.count && stats.cleanHttps
+})
+// Titles over the full catalog so the tie numbers match the runtime exactly.
+const watchTitles = channelTitles(expanded)
+
+// One page per country that has TV channels (the static /tv/… pages).
+const metaData = JSON.parse(await readFile("public/data/meta.json", "utf8")) as {
+  countries: { name: string; code: string }[]
+}
+const countryPages: { path: string; title: string; description: string }[] = []
+for (const entry of metaData.countries) {
+  const tv = countryTvChannels(entry.code, expanded)
+  if (!tv.length) continue
+  const slug = countrySlug(entry.name)
+  countryPages.push({
+    path: `/tv/${slug}`,
+    title: countryTitle(entry.name, tv.length),
+    description: countryDescription(entry.name, tv.length),
+  })
+}
+for (const page of countryPages) {
+  await mkdir(`dist${page.path}`, { recursive: true })
+  await writeFile(
+    `dist${page.path}/index.html`,
+    shell({ title: page.title, description: page.description, path: page.path }),
+  )
+}
+
 // The Sports schedule page.
 await mkdir("dist/sports", { recursive: true })
 await writeFile(
@@ -43,30 +100,11 @@ await mkdir("dist/browse", { recursive: true })
 await writeFile(
   "dist/browse/index.html",
   shell({
-    title: titles.browse,
-    description: descriptions.browse,
+    title: browseTitle(catalogCountryCount(expanded)),
+    description: browseDescription(catalogCountryCount(expanded)),
     path: "/browse",
   }),
 )
-
-// Every channel watch page the default browse listing shows (count > 0 and
-// at least one clean HTTPS source — the same srcStats predicate as search):
-// prerendered titles/descriptions plus a sitemap, so Google Search Console
-// sees real per-page metadata on the first crawl instead of a blank SPA shell.
-const data = JSON.parse(await readFile("public/data/channels.json", "utf8")) as {
-  channels: {
-    id: string
-    name: string
-    country: string
-    srcStats?: Parameters<typeof expandStats>[0]
-  }[]
-}
-const listable = data.channels.filter((c) => {
-  const stats = expandStats(c.srcStats)
-  return stats?.count && stats.cleanHttps
-})
-// Titles over the full catalog so the tie numbers match the runtime exactly.
-const watchTitles = channelTitles(data.channels)
 
 // Each production URL gets its own sitemap listing its own URLs.
 const pages = [
@@ -76,6 +114,7 @@ const pages = [
   "/terms.html",
   "/privacy.html",
   "/cookies.html",
+  ...countryPages.map((p) => p.path),
   ...listable.map((c) => `/watch/${c.id}`),
 ]
 if (pages.length < 8000) throw new Error(`sitemap suspiciously small: ${pages.length} URLs`)

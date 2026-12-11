@@ -7,15 +7,15 @@
  * - descriptions 140–155 characters with a reason to visit
  * - main keywords first, brand "— Vunta" last
  * - zero-friction words ("free", "no sign-up", "in your browser")
- * - every channel title is unique
+ * - counts and country numbers come from the catalog, rounded the way
+ *   ranking directory pages do it ("10,000+", "185 Countries")
+ * - every channel and country title is unique
  */
 
 export const BRAND = "Vunta"
 
 export const titles = {
   home: "Watch Free Live TV Online in Your Browser — Vunta",
-  browse: "Browse Free Live TV Channels Worldwide — Vunta",
-  radio: "Browse Free Online Radio Stations Worldwide — Vunta",
   sports: "Watch Free Live Sports Scores & Fixtures — Vunta",
   status: "System Status & Uptime — Vunta",
   favourites: "Your Favourites — Vunta",
@@ -23,12 +23,6 @@ export const titles = {
 } as const
 
 export const descriptions = {
-  home:
-    "Watch free live TV from around the world in your browser — no sign-up, no app, no fees. News, sports, radio and more from 185 countries. Just press play.",
-  browse:
-    "Browse free live TV and radio from 185 countries in your browser — no sign-up, no app. Filter by country, category or language, then just press play.",
-  radio:
-    "Browse free online radio stations from every country in your browser — no sign-up, no app. Music, news and talk stream in one click, wherever you are.",
   sports:
     "Free live sports scores, fixtures and times in your browser — no sign-up. Today and the week ahead across many sports, with one-click channel search.",
   status:
@@ -39,13 +33,72 @@ export const descriptions = {
     "That page is not here — but free live TV is. Browse thousands of channels in your browser, no sign-up needed. Search or head home to start watching.",
 } as const
 
+/** "10,000+" style: floor to the leading digit so counts don't rot daily. */
+export function roundedCount(n: number): string {
+  const magnitude = 10 ** Math.max(0, String(Math.floor(n)).length - 2)
+  const floored = Math.floor(n / magnitude) * magnitude
+  return `${floored.toLocaleString("en-US")}+`
+}
+
+export const browseTitle = (countries: number) =>
+  `Watch Free Live TV Channels from ${countries} Countries — ${BRAND}`
+
+export const radioTitle = (stations: number) =>
+  `Listen to ${roundedCount(stations)} Free Online Radio Stations — ${BRAND}`
+
+export const homeDescription = (countries: number) =>
+  `Watch free live TV from around the world in your browser — no sign-up, no app, no fees. News, sports, radio and more from ${countries} countries. Just press play.`
+
+export const browseDescription = (countries: number) =>
+  `Browse free live TV and radio from ${countries} countries in your browser — no sign-up, no app. Filter by country, category or language, then just press play.`
+
+export const radioDescription =
+  "Browse free online radio stations from every country in your browser — no sign-up, no app. Music, news and talk stream in one click, wherever you are."
+
+/** URL slug for a country name: "United Arab Emirates" → "united-arab-emirates". */
+export const countrySlug = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+
+const cut = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + "\u2026" : s)
+
+/**
+ * "Watch 756 Free Live TV Channels from India — Vunta": counts and country
+ * names both vary, so longer combinations fall back to shorter patterns —
+ * never past 60 characters, never truncated names at the top tier.
+ */
+export function countryTitle(name: string, channels: number): string {
+  const k = channels.toLocaleString("en-US")
+  const full = `Watch ${k} Free Live TV Channels from ${name} — ${BRAND}`
+  if (full.length <= 60) return full
+  const shorter = `Watch ${k} Free TV Channels from ${name} — ${BRAND}`
+  if (shorter.length <= 60) return shorter
+  return `Watch Free Live TV from ${cut(name, 28)} — ${BRAND}`
+}
+
+/**
+ * Country pages: 140–155 characters whatever the name and count. The tail
+ * shrinks as the name and count grow (three measured tiers), and names are
+ * capped at 32 characters so even "South Georgia and the South Sandwich
+ * Islands" lands inside the window.
+ */
+export function countryDescription(name: string, channels: number): string {
+  const k = channels.toLocaleString("en-US")
+  const label = cut(name, 32)
+  const v = k.length + label.length
+  const tail =
+    v <= 13
+      ? " in your browser — no sign-up, no app, no fees. Press play and start streaming instantly on any device."
+      : v <= 28
+        ? " in your browser — no sign-up, no app. Press play and stream instantly with reliable mirrors."
+        : " in your browser — no sign-up, no app. Just press play and stream instantly, free."
+  return `Watch ${k} free live TV channels from ${label}${tail}`
+}
+
 export interface TitleChannel {
   id: string
   name: string
   country: string
 }
-
-const cut = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + "\u2026" : s)
 
 /**
  * "Watch <name> Live Free (<CC>) #n — Vunta": unique for every channel,

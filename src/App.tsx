@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { CatalogProvider, useCatalog } from "@/lib/catalog"
 import { isKnownAppPath } from "@/lib/routes"
 import { BrowsePage } from "@/routes/browse"
+import { CountryTvPage } from "@/routes/country-tv"
 import { FavouritesPage } from "@/routes/favourites"
 import { HomePage } from "@/routes/home"
 import { NotFoundPage } from "@/routes/not-found"
@@ -39,6 +40,7 @@ function Shell() {
         <Route index element={<HomePage />} />
         <Route path="browse" element={<BrowsePage />} />
         <Route path="watch/:channelId" element={<WatchPage />} />
+        <Route path="tv/:countrySlug" element={<CountryTvPage />} />
         <Route path="favourites" element={<FavouritesPage />} />
         <Route path="sports" element={<SportsPage />} />
         <Route path="status" element={<StatusPage />} />
