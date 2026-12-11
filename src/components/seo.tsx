@@ -28,7 +28,15 @@ export function Seo() {
     set('meta[name="twitter:description"]', 'content', description)
     set('meta[property="og:title"]', 'content', title)
     set('meta[property="og:description"]', 'content', description)
-    const canonical = `https://zepvi.vercel.app${pathname === "/browse" ? "/browse" : pathname}`
+    // Each production URL stands on its own: canonicals and structured data
+    // follow the host the page is served from (previews fall back to the
+    // primary URL).
+    const origin = window.location.origin === "https://vunta.vercel.app"
+      ? "https://vunta.vercel.app"
+      : window.location.origin === "https://zepvi.vercel.app"
+        ? "https://zepvi.vercel.app"
+        : "https://zepvi.vercel.app"
+    const canonical = `${origin}${pathname === "/browse" ? "/browse" : pathname}`
     set('link[rel="canonical"]', 'href', canonical)
     set('meta[property="og:url"]', 'content', canonical)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
@@ -37,7 +45,6 @@ export function Seo() {
 
     // Route-level structured data (schema.org) so search engines and
     // AI assistants understand what each page is.
-    const origin = "https://zepvi.vercel.app"
     const ld = pathname === "/"
       ? { "@context": "https://schema.org", "@graph": [
           { "@type": "WebSite", name: "Vunta", url: `${origin}/`, description: "Live TV. Less noise. Your channels, worldwide.", inLanguage: "en",
