@@ -6,14 +6,15 @@ Vunta does not host, own, or retransmit any streams. Playback URLs come from pub
 
 ## Scale
 
-- ~10,500 live TV channels and 4,215 internet radio stations across 185 countries
-- 11,000+ individually addressable watch pages (`/watch/<channel-id>`), each with its own title and description
+- 10,477 live TV channels and 4,215 internet radio stations across 206 countries
+- 14,692 individually addressable watch pages (`/watch/<channel-id>`), each with its own title and description
 - Playback supports several stream types: HLS (hls.js), MPEG-DASH (dash.js), MP4/WebM/TS video files, and MP3/AAC/Ogg audio streams (native)
 
 ## Key pages
 
 - [Home](https://zepvi.vercel.app/): country-aware channel picks and movie spotlight; a TV/Radio switcher in the top bar sets this device's default view
 - [Browse channels](https://zepvi.vercel.app/browse): search and filter the full catalog by country and category (`/browse?q=`, `?country=`, `?category=`)
+- [Country pages](https://zepvi.vercel.app/tv/india): one static page per country (`/tv/<country>`) listing that country's live TV channels — 180 in all
 - [Radio stations](https://zepvi.vercel.app/browse?category=radio): 4,215 stations, the visitor's own country listed first; radio pages show an audio deck, not a video player
 - [Sports](https://zepvi.vercel.app/sports): live multi-sport schedule by day or week — fixtures, scores and times with one-click channel search
 - [Favourites](https://zepvi.vercel.app/favourites): on-device saved channels and stations
@@ -23,7 +24,7 @@ Vunta does not host, own, or retransmit any streams. Playback URLs come from pub
 
 ## Details
 
-- Vunta indexes publicly listed streams and metadata; availability depends on the providers
+- Vunta indexes publicly listed streams and metadata; availability depends on the broadcasters
 - Watch parties are direct browser-to-browser (WebRTC): chat and membership are never stored on the site; connection setup uses the public PeerJS broker
 - UI notification sound: cuelume by Daniel Belyi (https://github.com/danielwh2/cuelume), MIT
 - No accounts, no uploads, no user-generated content; preferences (TV/radio default, favourites, volume, home country) are stored in the visitor's own browser

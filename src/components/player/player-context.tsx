@@ -184,7 +184,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           giveUp(reason)
           return
         }
-        toast.warning(`Source ${safeIndex + 1} is not working — trying source ${next + 1}`, {
+        toast.warning(`Link ${safeIndex + 1} is not working — trying link ${next + 1}`, {
           description: speed ? `${channel.name} · ${speed}` : channel.name,
           duration: 4000,
         })
