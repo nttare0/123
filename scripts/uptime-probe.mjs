@@ -65,11 +65,12 @@ async function probeCountryLookup() {
 }
 
 async function probeCatalog() {
-  const res = await fetch(`${SITE}/data/channels.json`, {
-    method: "HEAD",
-    signal: AbortSignal.timeout(15_000),
-  })
-  const length = Number(res.headers.get("content-length") ?? 0)
+  // Read the body instead of trusting content-length: HEAD responses can
+  // omit that header when the edge compresses on the fly, which would
+  // count as "0 bytes" and fail a perfectly healthy catalog.
+  const res = await fetch(`${SITE}/data/channels.json`, { signal: AbortSignal.timeout(30_000) })
+  const body = res.ok ? await res.text() : ""
+  const length = body.length || Number(res.headers.get("content-length") ?? 0)
   return res.ok && length > 1_000_000
     ? { ok: true }
     : { ok: false, note: `HTTP ${res.status}, ${length} bytes` }

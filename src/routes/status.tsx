@@ -66,8 +66,8 @@ export function StatusPage() {
             title="Vunta"
           />
           <p className="mt-3 text-muted-foreground text-xs">
-            Probes every 10 minutes · history published daily (today's bars lag) · times UTC ·
-            sampled streams follow broadcaster availability.
+            Probes every 10 minutes from CI (scheduled runs can lag) · history published daily
+            (today's bars lag) · times UTC · sampled streams follow broadcaster availability.
           </p>
         </>
       )}
