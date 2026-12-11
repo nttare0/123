@@ -53,4 +53,20 @@ assert.equal(effectiveEvent(null, xmasDay)?.kind, "christmas")
 assert.equal(effectiveEvent("none", new Date("2026-12-10T12:00:00")), null, "quiet day stays quiet")
 assert.equal(effectiveEvent("halloween", new Date("2026-12-10T12:00:00"))?.kind, "halloween", "previews still force a look")
 
-console.log("seasonal: ok (30 assertions)")
+// — Turkey Day (Thanksgiving) —
+assert.equal(parseSeasonOverride("thanksgiving"), "thanksgiving")
+assert.equal(parseSeasonOverride("turkey-day"), "thanksgiving", "the alias parses too")
+assert.equal(parseSeasonOverride("turkey"), null)
+assert.equal(eventFor("thanksgiving").hat, "pilgrim")
+assert.equal(eventFor("thanksgiving").label, "Happy Turkey Day")
+assert.equal(currentEvent(new Date("2026-11-26T12:00:00"))?.kind, "thanksgiving", "Thanksgiving Day 2026")
+assert.equal(currentEvent(new Date("2026-11-15T09:00:00"))?.kind, "thanksgiving", "the season opens")
+assert.equal(currentEvent(new Date("2026-11-14T23:59:00")), null, "the day before is quiet")
+assert.equal(currentEvent(new Date("2026-11-30T12:00:00")), null, "ends after the weekend")
+assert.equal(
+  effectiveEvent("none", new Date("2026-11-26T12:00:00"))?.kind,
+  "thanksgiving",
+  "?season=none cannot hide a live Turkey Day",
+)
+
+console.log("seasonal: ok (40 assertions)")

@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { hostnameOf, qualityLabel } from "@/lib/format"
+import { qualityLabel } from "@/lib/format"
 import { sourceWarnings, streamTypeLabel } from "@/lib/playback"
 import { cn } from "@/lib/utils"
 
@@ -107,7 +107,7 @@ export function PlayerControls({
             {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
           </Icon>
           <span className="mx-1 min-w-0 flex-1 truncate text-[0.625rem] text-white/50">
-            {source ? hostnameOf(source.url) : ""}
+            {channel.name}
           </span>
           <Icon label="Open channel" onClick={open} className="size-8">
             <Expand className="size-4" />
@@ -169,11 +169,11 @@ export function PlayerControls({
                   size="sm"
                   className="h-9 px-2.5 text-xs text-white/80 hover:bg-white/15 hover:text-white"
                 >
-                  Source {sourceIndex + 1}/{sources.length}
+                  Link {sourceIndex + 1}/{sources.length}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" container={container ?? undefined} className="max-w-80">
-                <DropdownMenuLabel>Stream sources</DropdownMenuLabel>
+                <DropdownMenuLabel>Backup links</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuRadioGroup
                   value={String(sourceIndex)}
@@ -185,7 +185,7 @@ export function PlayerControls({
                       <DropdownMenuRadioItem key={`${s.url}-${i}`} value={String(i)}>
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate text-xs">
-                            {i + 1}. {qualityLabel(s.quality) ?? "Auto"} · {hostnameOf(s.url)}
+                            {i + 1}. {qualityLabel(s.quality) ?? "Auto"}
                           </span>
                           {warnings.length ? (
                             <span className="truncate text-[0.625rem] text-muted-foreground">

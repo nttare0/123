@@ -1,7 +1,6 @@
 import * as React from "react"
-import { Copy, Heart, Play, Tv } from "lucide-react"
+import { Heart, Play, Tv } from "lucide-react"
 import { Link, useLocation, useParams } from "react-router-dom"
-import { toast } from "sonner"
 
 import { ChannelLogo } from "@/components/channel/channel-logo"
 import { ChannelRow } from "@/components/channel/channel-row"
@@ -11,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useCatalog } from "@/lib/catalog"
 import { categoryName, countryInfo, isPlayable, isRadio } from "@/lib/collections"
-import { hostnameOf, qualityLabel } from "@/lib/format"
+import { qualityLabel } from "@/lib/format"
 import { sourceWarnings } from "@/lib/playback"
 import type { Channel } from "@/lib/iptv/types"
 import { popularity } from "@/lib/search"
@@ -101,7 +100,7 @@ export function WatchPage() {
     channel.id,
   )
   const sourceLabels = player.sources.map((source, i) => {
-    const label = qualityLabel(source.quality) ?? `Source ${i + 1}`
+    const label = qualityLabel(source.quality) ?? `Link ${i + 1}`
     const shared = player.sources.some((other, j) => j !== i && (qualityLabel(other.quality) ?? "") === (qualityLabel(source.quality) ?? "") && qualityLabel(source.quality) !== null)
     return shared ? `${label} · ${i + 1}` : label
   })
@@ -178,7 +177,7 @@ export function WatchPage() {
 
         {player.sources.length > 1 ? (
           <section className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2">
-            <h2 className="text-xs font-medium text-muted-foreground">Sources</h2>
+            <h2 className="text-xs font-medium text-muted-foreground">Backup links</h2>
             <div className="flex flex-wrap items-center gap-1.5">
               {player.sources.map((source, i) => {
                 const active = i === player.sourceIndex
@@ -188,7 +187,6 @@ export function WatchPage() {
                     type="button"
                     onClick={() => player.selectSource(i)}
                     aria-pressed={active}
-                    title={hostnameOf(source.url)}
                     className={cn(
                       "h-7 rounded-full border px-2.5 text-xs font-medium transition-colors",
                       active
@@ -201,28 +199,9 @@ export function WatchPage() {
                 )
               })}
             </div>
-            {activeSource ? (
-              <span className="ml-auto flex min-w-0 items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-                <span className="min-w-0 truncate font-mono">
-                  {hostnameOf(activeSource.url)}
-                  {activeWarnings.length ? (
-                    <span className="text-amber-600 dark:text-amber-400"> · {activeWarnings[0]}</span>
-                  ) : null}
-                </span>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6 shrink-0 text-muted-foreground"
-                  aria-label="Copy stream URL"
-                  onClick={() => {
-                    void navigator.clipboard
-                      ?.writeText(activeSource.url)
-                      .then(() => toast.success("Stream URL copied"))
-                      .catch(() => toast.error("Could not copy the URL"))
-                  }}
-                >
-                  <Copy className="size-3.5" />
-                </Button>
+            {activeWarnings.length ? (
+              <span className="ml-auto min-w-0 truncate text-[0.6875rem] text-amber-600 dark:text-amber-400">
+                {activeWarnings[0]}
               </span>
             ) : null}
           </section>
@@ -230,7 +209,7 @@ export function WatchPage() {
 
         {player.sources.length === 0 ? (
           <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            No source for this channel can play in a browser.{" "}
+            None of this channel's links play in your browser.{" "}
             <button
               type="button"
               className="underline underline-offset-4 hover:text-foreground"

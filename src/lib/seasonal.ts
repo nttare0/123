@@ -1,18 +1,18 @@
 /**
- * Seasonal moments (Christmas, Halloween, New Year, Valentine's Day).
+ * Seasonal moments (Turkey Day, Christmas, Halloween, New Year, Valentine's Day).
  *
  * Everything here is a pure function of the visitor's local date: when the
  * window ends the app is back to normal with no cleanup. Windows are
  * month/day based and year-agnostic; New Year wraps Dec 31 → Jan 1.
  */
 
-export type SeasonalKind = "christmas" | "halloween" | "new-year" | "valentines"
+export type SeasonalKind = "christmas" | "halloween" | "new-year" | "thanksgiving" | "valentines"
 
 export interface SeasonalEvent {
   kind: SeasonalKind
   label: string
   emoji: string
-  hat: "santa" | "witch" | "party" | "heart"
+  hat: "santa" | "witch" | "party" | "heart" | "pilgrim"
   from: [number, number]
   to: [number, number]
 }
@@ -23,6 +23,16 @@ const EVENTS: SeasonalEvent[] = [
   { kind: "christmas", label: "Merry Christmas", emoji: "🎄", hat: "santa", from: [12, 18], to: [12, 26] },
   { kind: "halloween", label: "Happy Halloween", emoji: "🎃", hat: "witch", from: [10, 28], to: [11, 1] },
   { kind: "valentines", label: "Happy Valentine's Day", emoji: "💝", hat: "heart", from: [2, 13], to: [2, 15] },
+  // "Turkey Day season": mid-November through the Thanksgiving weekend.
+  // The 4th Thursday (Nov 22–28, whatever the year) always falls inside.
+  {
+    kind: "thanksgiving",
+    label: "Happy Turkey Day",
+    emoji: "🦃",
+    hat: "pilgrim",
+    from: [11, 15],
+    to: [11, 29],
+  },
 ]
 
 function inWindow(now: Date, from: [number, number], to: [number, number]): boolean {
@@ -37,15 +47,15 @@ export function currentEvent(now: Date = new Date()): SeasonalEvent | null {
   return EVENTS.find((e) => inWindow(now, e.from, e.to)) ?? null
 }
 
-/** Preview override: ?season=christmas|halloween|new-year|valentines|none */
+/** Preview override: ?season=thanksgiving|christmas|halloween|new-year|valentines|none */
 export type SeasonalOverride = SeasonalKind | "none"
 
-/** Accepts the URL value (also "newyear"); null when it names nothing. */
+/** Accepts the URL value (also "newyear" and "turkey-day"); null when it names nothing. */
 export function parseSeasonOverride(param: string | null | undefined): SeasonalOverride | null {
   if (!param) return null
   const value = param.trim().toLowerCase()
   if (value === "none") return "none"
-  const kind = value === "newyear" ? "new-year" : value
+  const kind = value === "newyear" ? "new-year" : value === "turkey-day" ? "thanksgiving" : value
   return (EVENTS.some((e) => e.kind === kind) ? kind : null) as SeasonalOverride | null
 }
 

@@ -87,7 +87,7 @@ export function SettingsDialog({
           <Separator />
           <Row
             title="Auto-failover"
-            description="If a source dies or stalls, try the next mirror of the same channel — but only when a connection-speed check says your internet is healthy."
+            description="If a link dies or stalls, try the next link for the same channel — but only when a connection-speed check says your internet is healthy."
             htmlFor="failover"
           >
             <Switch
@@ -99,7 +99,7 @@ export function SettingsDialog({
           <Separator />
           <Row
             title="Hide streams needing custom headers"
-            description="Sources that only work with a Referer or User-Agent a browser cannot set."
+            description="Links that only work with a Referer or User-Agent a browser cannot set."
             htmlFor="headers"
           >
             <Switch
@@ -137,8 +137,7 @@ export function SettingsDialog({
         </div>
 
         <p className="border-t px-5 py-3 text-xs text-muted-foreground">
-          {index.channels.length.toLocaleString()} channels · {index.totalSources.toLocaleString()}{" "}
-          sources · {index.countryCounts.size} countries
+          {index.channels.length.toLocaleString()} channels · {index.countryCounts.size} countries
           {generatedAt ? ` · snapshot ${formatDate(generatedAt)}` : ""}
         </p>
       </DialogContent>

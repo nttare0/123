@@ -105,6 +105,16 @@ const THEMES: Record<SeasonalKind, Theme> = {
       { glyph: "❤", color: "#fecdd3" },
     ],
   },
+  thanksgiving: {
+    chip: "bg-amber-700 text-white",
+    strip: "bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700",
+    subtitle: "Enjoy the feast — and something good to watch.",
+    particles: [
+      { glyph: "🍁", color: "" },
+      { glyph: "🍂", color: "" },
+      { glyph: "🦃", color: "" },
+    ],
+  },
 }
 
 const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
@@ -134,6 +144,15 @@ const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
         d="M12 21s-7-4.5-9-9c-1.2-2.8.6-6 3.6-6 2 0 3.5 1.2 5.4 3.4C13.9 6.2 15.4 5 17.4 5c3 0 4.8 3.2 3.6 6-2 4.5-9 10-9 10z"
         fill="#ec4899"
       />
+    </svg>
+  ),
+  pilgrim: (
+    <svg viewBox="0 0 24 24" className="size-full">
+      <rect x="1.5" y="14.2" width="21" height="2.8" rx="1.4" fill="#292524" />
+      <path d="M5 15V7.5C5 6.7 5.7 6 6.5 6h11c.8 0 1.5.7 1.5 1.5V15Z" fill="#292524" />
+      <rect x="8.8" y="9.2" width="6.4" height="2.4" rx="0.6" fill="#f59e0b" />
+      <rect x="10.7" y="8.4" width="2.6" height="4" rx="0.6" fill="#fbbf24" />
+      <rect x="11.5" y="9.5" width="1" height="1.8" fill="#292524" />
     </svg>
   ),
 }
