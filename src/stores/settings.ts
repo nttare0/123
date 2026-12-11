@@ -12,6 +12,8 @@ export interface SettingsState {
   autoFailover: boolean
   /** Hide sources that need a Referer/User-Agent a browser cannot set. */
   hideHeaderOnly: boolean
+  /** Anonymous usage analytics: "" = regional default, "on"/"off" = choice. */
+  analytics: "on" | "off" | ""
   volume: number
   muted: boolean
   /** Where the viewer last parked the mini player (null = default dock). */
@@ -25,6 +27,7 @@ const DEFAULTS = {
   autoplay: true,
   autoFailover: true,
   hideHeaderOnly: true,
+  analytics: "" as const,
   volume: 1,
   muted: false,
   miniPlayerPos: null,

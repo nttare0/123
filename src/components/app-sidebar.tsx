@@ -187,6 +187,7 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             <a href="/terms.html" className="hover:text-foreground">Terms</a>
             <a href="/privacy.html" className="hover:text-foreground">Privacy</a>
             <a href="/cookies.html" className="hover:text-foreground">Cookies</a>
+            <a href="/report.html" className="hover:text-foreground">Report</a>
           </nav>
         </div>
       </SidebarFooter>

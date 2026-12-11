@@ -328,6 +328,22 @@ export function SportsPage() {
       )}
 
       <footer className="mt-8 flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
+        <a
+          href="https://www.thesportsdb.com/free_sports_api"
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-1 hover:text-foreground"
+        >
+          Schedule data: TheSportsDB <ExternalLink className="size-3" />
+        </a>
+        <a
+          href="https://www.api-football.com/news/post/how-ratelimit-works"
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-1 hover:text-foreground"
+        >
+          Football data: API-Football <ExternalLink className="size-3" />
+        </a>
         <span className="ml-auto max-w-md text-right">
           Times in your local timezone. Schedules show a limited selection per sport and day;
           week view covers the major sports first — click a day for the full list.

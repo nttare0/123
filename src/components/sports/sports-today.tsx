@@ -1,9 +1,10 @@
 import * as React from "react"
-import { ChevronRight, RefreshCw, Trophy } from "lucide-react"
+import { ArrowUpRight, ChevronRight, RefreshCw, Trophy } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchTodayEvents, formatKickoff, type SportsEvent } from "@/lib/sports"
+import { cn } from "@/lib/utils"
 
 const MAX_ROWS = 8
 
@@ -89,6 +90,29 @@ export function SportsToday() {
         See all sports <ChevronRight className="size-3.5" />
       </Link>
 
+      <div
+        className={cn(
+          "mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-sidebar-border/70 pt-2",
+          "text-[0.625rem] text-muted-foreground",
+        )}
+      >
+        <a
+          href="https://www.thesportsdb.com/free_sports_api"
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-0.5 hover:text-foreground"
+        >
+          Schedule: TheSportsDB <ArrowUpRight className="size-2.5" />
+        </a>
+        <a
+          href="https://www.api-football.com/news/post/how-ratelimit-works"
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-0.5 hover:text-foreground"
+        >
+          Football data: API-Football <ArrowUpRight className="size-2.5" />
+        </a>
+      </div>
     </div>
   )
 }

@@ -14,7 +14,9 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { useCatalog } from "@/lib/catalog"
+import { useDetectedCountry } from "@/lib/country"
 import { formatDate } from "@/lib/format"
+import { analyticsAllowed } from "@/lib/privacy"
 import { useSettings } from "@/stores/settings"
 
 function Row({
@@ -54,6 +56,7 @@ export function SettingsDialog({
   const set = useSettings((s) => s.set)
   const { index, generatedAt } = useCatalog()
   const navigate = useNavigate()
+  const detectedCountry = useDetectedCountry(open)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,6 +106,17 @@ export function SettingsDialog({
               id="headers"
               checked={settings.hideHeaderOnly}
               onCheckedChange={(hideHeaderOnly) => set({ hideHeaderOnly })}
+            />
+          </Row>
+          <Row
+            title="Anonymous usage analytics"
+            description="Anonymous page-view and playback-reliability stats. Some regions start with this off until you turn it on."
+            htmlFor="analytics"
+          >
+            <Switch
+              id="analytics"
+              checked={analyticsAllowed(settings.analytics, detectedCountry || null)}
+              onCheckedChange={(on) => set({ analytics: on ? "on" : "off" })}
             />
           </Row>
         </div>

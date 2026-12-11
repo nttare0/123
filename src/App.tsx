@@ -1,9 +1,8 @@
-import { Analytics } from "@vercel/analytics/react"
-import { SpeedInsights } from "@vercel/speed-insights/react"
 import { ThemeProvider } from "next-themes"
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 
 import { Seo } from "@/components/seo"
+import { AnalyticsGate } from "@/components/analytics-gate"
 import { AppLayout } from "@/components/app-layout"
 import { CatalogSplash } from "@/components/catalog-splash"
 import { ErrorBoundary } from "@/components/error-boundary"
@@ -63,14 +62,7 @@ export default function App() {
           </BrowserRouter>
         </CatalogProvider>
         <Toaster position="bottom-center" richColors />
-        <Analytics beforeSend={(event) => {
-          // Search terms and filter values are unnecessary for page-view counts.
-          const url = new URL(event.url)
-          url.search = ""
-          url.hash = ""
-          return { ...event, url: url.toString() }
-        }} />
-        <SpeedInsights />
+        <AnalyticsGate />
       </TooltipProvider>
     </ThemeProvider>
     </ErrorBoundary>
