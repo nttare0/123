@@ -69,4 +69,24 @@ assert.equal(
   "?season=none cannot hide a live Turkey Day",
 )
 
-console.log("seasonal: ok (40 assertions)")
+// — Kwibuka (remembrance of the 1994 Genocide against the Tutsi) —
+assert.equal(parseSeasonOverride("kwibuka"), "kwibuka")
+assert.equal(parseSeasonOverride("KWIBUKA "), "kwibuka", "case-insensitive")
+assert.equal(eventFor("kwibuka").style, "remembrance", "solemn, never festive")
+assert.equal(eventFor("kwibuka").hat, "flame")
+assert.equal(currentEvent(new Date("2027-04-07T08:00:00"))?.kind, "kwibuka", "the week opens April 7")
+assert.equal(currentEvent(new Date("2027-04-13T20:00:00"))?.kind, "kwibuka", "and closes April 13")
+assert.equal(currentEvent(new Date("2027-04-06T23:59:00")), null, "the day before is quiet")
+assert.equal(currentEvent(new Date("2027-04-14T00:01:00")), null, "ends cleanly")
+assert.equal(
+  effectiveEvent("none", new Date("2027-04-07T08:00:00"))?.kind,
+  "kwibuka",
+  "?season=none cannot hide a live remembrance",
+)
+assert.equal(
+  effectiveEvent("kwibuka", new Date("2027-06-01T12:00:00"))?.kind,
+  "kwibuka",
+  "the preview forces the look",
+)
+
+console.log("seasonal: ok (50 assertions)")

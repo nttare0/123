@@ -115,6 +115,13 @@ const THEMES: Record<SeasonalKind, Theme> = {
       { glyph: "🦃", color: "" },
     ],
   },
+  // Remembrance: no confetti, no colour — a mourning strip and a dark chip.
+  kwibuka: {
+    chip: "bg-purple-950 text-purple-100",
+    strip: "bg-gradient-to-r from-neutral-950 via-purple-950 to-neutral-950",
+    subtitle: "Remembering the victims of the 1994 Genocide against the Tutsi.",
+    particles: [],
+  },
 }
 
 const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
@@ -155,6 +162,19 @@ const HATS: Record<SeasonalEvent["hat"], React.ReactNode> = {
       <rect x="11.5" y="9.5" width="1" height="1.8" fill="#292524" />
     </svg>
   ),
+  // The Kwibuka Flame of Hope: a grey flame with a violet heart.
+  flame: (
+    <svg viewBox="0 0 24 24" className="size-full">
+      <path
+        d="M12 1.5c1.2 4.2 5.4 6.6 5.4 12.2a5.4 5.4 0 0 1-10.8 0c0-2.6 1.2-4.3 2.7-6 .8 1.6 1.7 2.5 2.7 3.4-.8-3.4-.9-6.7 0-9.6z"
+        fill="#d4d4d8"
+      />
+      <path
+        d="M12 10.5c.7 2.2 2.6 3.4 2.6 6.2a2.6 2.6 0 0 1-5.2 0c0-1.5.8-2.5 1.7-3.5.3.8.7 1.2 1.1 1.6-.3-1.7-.4-3-.2-4.3z"
+        fill="#8b5cf6"
+      />
+    </svg>
+  ),
 }
 
 /** An event hat for the brand tile. Parent must be relative. */
@@ -171,6 +191,28 @@ export function SeasonalHat({ event, className }: { event: SeasonalEvent | null;
       {HATS[event.hat]}
     </span>
   )
+}
+
+/**
+ * During remembrance the browser tab itself changes: the favicon becomes
+ * the flame, and it is restored the moment the window ends.
+ */
+export function SeasonalFavicon({ event }: { event: SeasonalEvent | null }) {
+  const remember = event?.style === "remembrance"
+  const saved = React.useRef<Map<HTMLLinkElement, string>>(new Map())
+
+  React.useEffect(() => {
+    const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]'))
+    for (const link of links) {
+      if (!saved.current.has(link)) saved.current.set(link, link.getAttribute("href") ?? "/favicon.svg")
+      link.setAttribute("href", remember ? "/favicon-kwibuka.svg" : saved.current.get(link)!)
+    }
+    return () => {
+      for (const link of links) link.setAttribute("href", saved.current.get(link)!)
+    }
+  }, [remember])
+
+  return null
 }
 
 /** The festive greeting chip — vibrant so it reads at a glance. */
@@ -226,6 +268,37 @@ export function SeasonalBurst() {
   }, [show])
 
   if (!show || !event) return null
+
+  // Remembrance: a quiet flame and words — no confetti, no celebration.
+  if (event.style === "remembrance") {
+    return (
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="absolute inset-0 bg-black/70" aria-hidden />
+        <button
+          type="button"
+          onClick={() => setShow(false)}
+          className="relative max-w-sm rounded-3xl border border-purple-900/70 bg-neutral-950 px-10 py-9 text-center text-neutral-100 shadow-2xl"
+        >
+          <span className="mx-auto block size-16" aria-hidden>
+            {HATS.flame}
+          </span>
+          <div className="mt-4 text-3xl font-semibold tracking-tight">Kwibuka</div>
+          <div className="mt-2 text-sm leading-relaxed text-neutral-300">
+            Remembering the victims of the 1994 Genocide against the Tutsi.
+          </div>
+          <div className="mt-3 text-xs uppercase tracking-[0.22em] text-purple-300">
+            Remember · Unite · Renew
+          </div>
+          <div className="mt-1.5 text-xs text-neutral-400">Never again.</div>
+        </button>
+      </div>
+    )
+  }
+
   const theme = THEMES[event.kind]
   // On Jan 1 the greeting shows the new year; a December entry greets the incoming one.
   const now = new Date()
@@ -238,29 +311,31 @@ export function SeasonalBurst() {
       aria-live="polite"
     >
       <div className="absolute inset-0 bg-black/45" aria-hidden />
-      {Array.from({ length: 30 }, (_, i) => {
-        const spec = theme.particles[i % theme.particles.length]
-        return (
-          <span
-            key={i}
-            aria-hidden
-            className={cn(
-              "absolute top-0 motion-safe:animate-[confetti-fall_linear_infinite]",
-              spec.glyph ? "text-2xl leading-none" : "w-2 rounded-sm",
-            )}
-            style={{
-              left: `${(i * 37) % 100}%`,
-              ...(spec.glyph
-                ? { color: spec.color || undefined }
-                : { height: 10 + (i % 3) * 6, background: spec.color }),
-              animationDuration: `${2.8 + (i % 5) * 0.7}s`,
-              animationDelay: `${(i % 7) * 0.4}s`,
-            }}
-          >
-            {spec.glyph}
-          </span>
-        )
-      })}
+      {theme.particles.length
+        ? Array.from({ length: 30 }, (_, i) => {
+            const spec = theme.particles[i % theme.particles.length]
+            return (
+              <span
+                key={i}
+                aria-hidden
+                className={cn(
+                  "absolute top-0 motion-safe:animate-[confetti-fall_linear_infinite]",
+                  spec.glyph ? "text-2xl leading-none" : "w-2 rounded-sm",
+                )}
+                style={{
+                  left: `${(i * 37) % 100}%`,
+                  ...(spec.glyph
+                    ? { color: spec.color || undefined }
+                    : { height: 10 + (i % 3) * 6, background: spec.color }),
+                  animationDuration: `${2.8 + (i % 5) * 0.7}s`,
+                  animationDelay: `${(i % 7) * 0.4}s`,
+                }}
+              >
+                {spec.glyph}
+              </span>
+            )
+          })
+        : null}
       <button
         type="button"
         onClick={() => setShow(false)}

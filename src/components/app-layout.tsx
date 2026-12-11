@@ -3,7 +3,7 @@ import { Outlet } from "react-router-dom"
 
 import { AppSidebar } from "@/components/app-sidebar"
 import { CommandMenu } from "@/components/command-menu"
-import { SeasonalBurst, SeasonalStrip, useSeasonalEvent } from "@/components/seasonal"
+import { SeasonalBurst, SeasonalFavicon, SeasonalStrip, useSeasonalEvent } from "@/components/seasonal"
 import { VideoStage } from "@/components/player/video-stage"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { SiteHeader } from "@/components/site-header"
@@ -33,6 +33,7 @@ export function AppLayout() {
 
   return (
     <SidebarProvider defaultOpen={false}>
+      <SeasonalFavicon event={seasonal} />
       <SeasonalStrip event={seasonal} />
       <AppSidebar onOpenSettings={openSettings} />
       <SidebarInset className="min-w-0">
