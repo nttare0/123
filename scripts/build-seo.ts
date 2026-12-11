@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { expandStats } from "../src/lib/iptv/normalize.ts"
+import { titles, descriptions, channelTitles, channelDescription } from "../src/lib/seo-meta.ts"
 
 // Give crawlers and link previews correct metadata before JavaScript runs.
 const html = await readFile("dist/index.html", "utf8")
@@ -31,9 +32,8 @@ await mkdir("dist/sports", { recursive: true })
 await writeFile(
   "dist/sports/index.html",
   shell({
-    title: "Sports — live schedule | Vunta",
-    description:
-      "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search.",
+    title: titles.sports,
+    description: descriptions.sports,
     path: "/sports",
   }),
 )
@@ -43,8 +43,8 @@ await mkdir("dist/browse", { recursive: true })
 await writeFile(
   "dist/browse/index.html",
   shell({
-    title: "Browse live TV channels | Vunta",
-    description: "Live TV. Less noise. Your channels, worldwide.",
+    title: titles.browse,
+    description: descriptions.browse,
     path: "/browse",
   }),
 )
@@ -57,6 +57,7 @@ const data = JSON.parse(await readFile("public/data/channels.json", "utf8")) as 
   channels: {
     id: string
     name: string
+    country: string
     srcStats?: Parameters<typeof expandStats>[0]
   }[]
 }
@@ -64,6 +65,8 @@ const listable = data.channels.filter((c) => {
   const stats = expandStats(c.srcStats)
   return stats?.count && stats.cleanHttps
 })
+// Titles over the full catalog so the tie numbers match the runtime exactly.
+const watchTitles = channelTitles(data.channels)
 
 // Each production URL gets its own sitemap listing its own URLs.
 const pages = [
@@ -92,8 +95,8 @@ for (let i = 0; i < listable.length; i += 500) {
       await writeFile(
         `dist/watch/${c.id}/index.html`,
         shell({
-          title: `${c.name} — Watch live | Vunta`,
-          description: `Watch ${c.name} live on Vunta. Stream availability depends on the broadcaster.`,
+          title: watchTitles.get(c.id) ?? `Watch ${c.name} Live Free — Vunta`,
+          description: channelDescription(c.name),
           path: `/watch/${c.id}`,
         }),
       )

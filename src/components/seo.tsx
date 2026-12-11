@@ -1,26 +1,30 @@
 import * as React from "react"
 import { useLocation } from "react-router-dom"
 import { useCatalog } from "@/lib/catalog"
+import { titles, descriptions, channelTitles, channelDescription } from "@/lib/seo-meta"
 
 /** Route metadata for JS-capable crawlers. Legal pages are static HTML. */
 export function Seo() {
   const { pathname, search } = useLocation()
-  const { getChannel } = useCatalog()
+  const { getChannel, index } = useCatalog()
   React.useEffect(() => {
     const watch = pathname.startsWith("/watch/")
     let id = ""
     try { id = decodeURIComponent(pathname.slice(7)) } catch { /* unknown URL */ }
     const channel = watch ? getChannel(id) : undefined
-    const title = pathname === "/" ? "Vunta — Free live TV from around the world"
-      : pathname === "/browse" ? (search.includes("category=radio") ? "Radio stations | Vunta" : "Browse live TV channels | Vunta")
-      : channel ? `${channel.name} — Watch live | Vunta`
-      : pathname === "/sports" ? "Sports — live schedule | Vunta"
-      : pathname === "/status" ? "System status | Vunta"
-      : pathname === "/favourites" ? "Your favourites | Vunta" : "Page not found | Vunta"
-    const description = channel ? `Watch ${channel.name} live on Vunta. Stream availability depends on the broadcaster.`
-      : pathname === "/sports" ? "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search."
-      : pathname === "/status" ? "Day-by-day health of Vunta's web app, playback, radio and party services."
-      : "Live TV. Less noise. Your channels, worldwide."
+    const title = pathname === "/" ? titles.home
+      : pathname === "/browse" ? (search.includes("category=radio") ? titles.radio : titles.browse)
+      : channel ? channelTitles(index.channels).get(channel.id) ?? `Watch ${channel.name} Live Free — Vunta`
+      : pathname === "/sports" ? titles.sports
+      : pathname === "/status" ? titles.status
+      : pathname === "/favourites" ? titles.favourites : titles.notFound
+    const description = channel ? channelDescription(channel.name)
+      : pathname === "/sports" ? descriptions.sports
+      : pathname === "/status" ? descriptions.status
+      : pathname === "/browse" ? (search.includes("category=radio") ? descriptions.radio : descriptions.browse)
+      : pathname === "/favourites" ? descriptions.favourites
+      : pathname === "/" ? descriptions.home
+      : descriptions.notFound
     document.title = title
     const set = (selector: string, attribute: string, value: string) => document.querySelector(selector)?.setAttribute(attribute, value)
     set('meta[name="description"]', 'content', description)
