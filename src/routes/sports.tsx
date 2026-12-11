@@ -345,7 +345,7 @@ export function SportsPage() {
           Football data: API-Football <ExternalLink className="size-3" />
         </a>
         <span className="ml-auto max-w-md text-right">
-          Times in your local timezone. The free API returns a limited selection per sport and day;
+          Times in your local timezone. Schedules show a limited selection per sport and day;
           week view covers the major sports first — click a day for the full list.
         </span>
       </footer>

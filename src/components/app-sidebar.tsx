@@ -187,16 +187,8 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             <a href="/terms.html" className="hover:text-foreground">Terms</a>
             <a href="/privacy.html" className="hover:text-foreground">Privacy</a>
             <a href="/cookies.html" className="hover:text-foreground">Cookies</a>
+            <a href="/report.html" className="hover:text-foreground">Report</a>
           </nav>
-          <a
-            href="https://github.com/iptv-org/iptv"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="flex items-center justify-between text-[0.6875rem] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <span>Powered by iptv-org</span>
-            <ArrowUpRight className="size-3" />
-          </a>
         </div>
       </SidebarFooter>
       <SidebarRail />

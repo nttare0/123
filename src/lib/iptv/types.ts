@@ -148,8 +148,6 @@ export interface SourceStats {
 
 export interface Catalog {
   generatedAt: string
-  source: string
-  upstream: string
   channels: Channel[]
 }
 

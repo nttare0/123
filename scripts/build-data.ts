@@ -326,6 +326,8 @@ async function main() {
     await writeFile(path.join(RAW_DIR, `${name}.json`), JSON.stringify(bundle[name]))
   }
 
+  log(`  input mode: ${usedSource}`)
+
   const generatedAt = new Date().toISOString()
   const raw = {
     channels: bundle.channels,
@@ -341,8 +343,6 @@ async function main() {
 
   const { catalog, stats } = mergeCatalog(raw, {
     generatedAt,
-    source: usedSource === "api" ? CDN : `github:${GH_OWNER}/${GH_REPO}@${GH_REF}`,
-    upstream: "https://github.com/iptv-org/iptv",
   })
   const radio = await syncRadios(raw)
   if (radio.channels.length) {

@@ -18,7 +18,7 @@ export function Seo() {
       : pathname === "/status" ? "System status | Vunta"
       : pathname === "/favourites" ? "Your favourites | Vunta" : "Page not found | Vunta"
     const description = channel ? `Watch ${channel.name} live on Vunta. Stream availability depends on the broadcaster.`
-      : pathname === "/sports" ? "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search. Schedule data from TheSportsDB."
+      : pathname === "/sports" ? "Live sports schedule by day or week: multi-sport fixtures, scores and times, with one-click channel search."
       : pathname === "/status" ? "Day-by-day health of Vunta's web app, playback, radio and party services."
       : "Live TV. Less noise. Your channels, worldwide."
     document.title = title
