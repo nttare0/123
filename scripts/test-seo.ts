@@ -11,6 +11,8 @@ import {
   descriptions,
   browseTitle,
   browseDescription,
+  newsTitle,
+  newsDescription,
   radioTitle,
   radioDescription,
   homeDescription,
@@ -24,6 +26,7 @@ import {
 import {
   catalogCountryCount,
   countryTvChannels,
+  newsTvChannels,
   radioCount,
 } from "../src/lib/collections.ts"
 import { expandStats } from "../src/lib/iptv/normalize.ts"
@@ -55,18 +58,24 @@ const data = JSON.parse(readFileSync("public/data/channels.json", "utf8")) as {
 const channels = data.channels.map((c) => ({ ...c, srcStats: expandStats(c.srcStats) }))
 const countries = catalogCountryCount(channels)
 const radios = radioCount(channels)
+const news = newsTvChannels(channels).length
 
 checkTitle(browseTitle(countries), "browse")
 checkTitle(radioTitle(radios), "radio")
+checkTitle(newsTitle(news), "news")
 checkDesc(homeDescription(countries), "home")
 checkDesc(browseDescription(countries), "browse")
 checkDesc(descriptions.sports, "sports")
 checkDesc(radioDescription, "radio")
+checkDesc(newsDescription(news), "news")
 assert.ok(homeDescription(countries).toLowerCase().includes("no sign-up"))
 assert.ok(browseDescription(countries).toLowerCase().includes("no sign-up"))
+assert.ok(newsDescription(news).toLowerCase().includes("no sign-up"))
+assert.ok(newsDescription(news).toLowerCase().includes("in your browser"))
 assert.equal(roundedCount(radios).endsWith("+"), true)
 assert.ok(isKnownAppPath("/tv/india") && isKnownAppPath("/tv/united-arab-emirates"))
 assert.equal(isKnownAppPath("/tv"), false)
+assert.equal(isKnownAppPath("/news"), true)
 
 // Channel pages over the real catalog.
 const map = channelTitles(channels)
@@ -113,5 +122,5 @@ for (const file of ["terms", "privacy", "cookies", "report"]) {
   checkDesc(desc, file)
 }
 
-console.log(`seo: ok (titles ≤60, descriptions 140–155, ${map.size} channel + ${countryPages} country pages)`)
+console.log(`seo: ok (titles ≤60, descriptions 140–155, ${map.size} channel + ${countryPages} country + ${news} news pages)`)
 

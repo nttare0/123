@@ -1,11 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { expandStats } from "../src/lib/iptv/normalize.ts"
-import { countryTvChannels, catalogCountryCount } from "../src/lib/collections.ts"
+import { countryTvChannels, catalogCountryCount, newsTvChannels } from "../src/lib/collections.ts"
 import {
   titles,
   descriptions,
   browseTitle,
   browseDescription,
+  newsTitle,
+  newsDescription,
   channelTitles,
   channelDescription,
   countrySlug,
@@ -95,6 +97,20 @@ await writeFile(
   }),
 )
 
+// The Latest News page.
+{
+  const newsCount = newsTvChannels(expanded).length
+  await mkdir("dist/news", { recursive: true })
+  await writeFile(
+    "dist/news/index.html",
+    shell({
+      title: newsTitle(newsCount),
+      description: newsDescription(newsCount),
+      path: "/news",
+    }),
+  )
+}
+
 // The Browse page.
 await mkdir("dist/browse", { recursive: true })
 await writeFile(
@@ -110,6 +126,7 @@ await writeFile(
 const pages = [
   "/",
   "/browse",
+  "/news",
   "/sports",
   "/terms.html",
   "/privacy.html",

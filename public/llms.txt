@@ -17,6 +17,7 @@ Vunta does not host, own, or retransmit any streams. Playback URLs come from pub
 - [Country pages](https://zepvi.vercel.app/tv/india): one static page per country (`/tv/<country>`) listing that country's live TV channels — 180 in all
 - [Radio stations](https://zepvi.vercel.app/browse?category=radio): 4,215 stations, the visitor's own country listed first; radio pages show an audio deck, not a video player
 - [Sports](https://zepvi.vercel.app/sports): live multi-sport schedule by day or week — fixtures, scores and times with one-click channel search
+- [Latest News](https://zepvi.vercel.app/news): live world headlines plus the catalog's news channels to watch, the visitor's own country first
 - [Favourites](https://zepvi.vercel.app/favourites): on-device saved channels and stations
 - [Terms and Conditions](https://zepvi.vercel.app/terms.html): acceptable use and rights information
 - [Privacy Policy](https://zepvi.vercel.app/privacy.html): data handling — country lookup via IP, on-device preferences, cookieless analytics
