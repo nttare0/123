@@ -8,10 +8,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/lib/catalog"
 import { countryInfo, newsTvChannels } from "@/lib/collections"
 import { useDetectedCountry } from "@/lib/country"
-import { formatSeen, loadHeadlines, type Headline, type HeadlineScope } from "@/lib/news"
+import { formatSeen, loadHeadlines, type Headline } from "@/lib/news"
+import { loadTechScience, loadWorldWire } from "@/lib/news-rss"
 import { isListable } from "@/lib/search"
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/stores/settings"
+
+type Scope = "world" | "local" | "tech"
 
 interface FeedState {
   status: "idle" | "loading" | "ready" | "failed"
@@ -65,34 +68,41 @@ export function NewsPage() {
   const countryCode = (homeCountry || detectedCountry || "").toUpperCase()
   const country = countryCode ? countryInfo(countryCode, meta) : null
 
-  const [scope, setScope] = React.useState<HeadlineScope>("world")
+  const [scope, setScope] = React.useState<Scope>("world")
   const [feeds, setFeeds] = React.useState<Record<string, FeedState>>({})
 
-  const load = React.useCallback(
-    (nextScope: HeadlineScope, cc: string) => {
-      setFeeds((prev) => {
-        const key = `${nextScope}:${cc}`
-        if (prev[key] && prev[key].status !== "idle") return prev
-        return { ...prev, [key]: { status: "loading", items: [] } }
+  const load = React.useCallback((nextScope: Scope, cc: string) => {
+    const key = `${nextScope}:${cc}`
+    setFeeds((prev) => {
+      if (prev[key] && prev[key].status !== "idle") return prev
+      return { ...prev, [key]: { status: "loading", items: [] } }
+    })
+    const request =
+      nextScope === "world" ? loadWorldWire() : nextScope === "tech" ? loadTechScience() : loadHeadlines("local", cc)
+    request
+      .then((items) => {
+        setFeeds((prev) => ({ ...prev, [key]: { status: "ready", items } }))
       })
-      loadHeadlines(nextScope, cc)
-        .then((items) => {
-          setFeeds((prev) => ({ ...prev, [`${nextScope}:${cc}`]: { status: "ready", items } }))
-        })
-        .catch(() => {
-          setFeeds((prev) => ({ ...prev, [`${nextScope}:${cc}`]: { status: "failed", items: [] } }))
-        })
-    },
-    [],
-  )
+      .catch(() => {
+        setFeeds((prev) => ({ ...prev, [key]: { status: "failed", items: [] } }))
+      })
+  }, [])
 
-  // World headlines on entry; the local wire loads when first asked for.
+  // The wire on entry; the other desks load when first asked for.
   React.useEffect(() => {
     load("world", "")
   }, [load])
 
   const feedKey = `${scope}:${scope === "local" ? countryCode : ""}`
   const feed = feeds[feedKey] ?? { status: "idle", items: [] }
+  const deskNote =
+    scope === "world"
+      ? "Publisher desks plus the global wire"
+      : scope === "tech"
+        ? "Technology and science desks"
+        : country
+          ? `Headlines published in ${country.name}`
+          : "Local headlines"
 
   const newsChannels = React.useMemo(() => newsTvChannels(index.channels), [index.channels])
   const visible = React.useMemo(
@@ -121,7 +131,9 @@ export function NewsPage() {
           onClick={() => {
             try {
               for (const key of Object.keys(sessionStorage)) {
-                if (key.startsWith("live-tv-hub:news:")) sessionStorage.removeItem(key)
+                if (key.startsWith("live-tv-hub:news:") || key.startsWith("live-tv-hub:wire:")) {
+                  sessionStorage.removeItem(key)
+                }
               }
             } catch {
               /* ignore */
@@ -134,15 +146,15 @@ export function NewsPage() {
         </Button>
       </header>
 
-      <div className="mt-4 flex items-center gap-1.5">
-        {(["world", ...(country ? (["local"] as const) : [])] as HeadlineScope[]).map((key) => (
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        {(["world", ...(country ? (["local"] as const) : []), "tech"] as Scope[]).map((key) => (
           <button
             key={key}
             type="button"
             aria-pressed={scope === key}
             onClick={() => {
               setScope(key)
-              if (key === "local") load("local", countryCode)
+              load(key, countryCode)
             }}
             className={cn(
               "h-8 rounded-full border px-3.5 text-xs font-medium transition-colors",
@@ -151,9 +163,12 @@ export function NewsPage() {
                 : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground",
             )}
           >
-            {key === "world" ? "World" : (country?.name ?? "Local")}
+            {key === "world" ? "World" : key === "tech" ? "Tech & Science" : (country?.name ?? "Local")}
           </button>
         ))}
+        {feed.status === "ready" && feed.items.length > 0 ? (
+          <span className="ml-auto text-[0.6875rem] text-muted-foreground">{deskNote}</span>
+        ) : null}
       </div>
 
       <section className="mt-4" aria-label="Headlines">
@@ -163,7 +178,7 @@ export function NewsPage() {
           </p>
         ) : feed.status === "ready" && feed.items.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-            No recent headlines{country ? ` from ${country.name}` : ""} in the last few days.
+            No recent headlines{country && scope === "local" ? ` from ${country.name}` : ""} right now.
           </p>
         ) : feed.items.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
