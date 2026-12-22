@@ -1,9 +1,8 @@
 import * as React from "react"
-import { ArrowUpRight, Compass, Heart, House, MapPin, Newspaper, Radio as RadioIcon, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
+import { Compass, Heart, House, Newspaper, Radio as RadioIcon, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
 import { SeasonalHat, useSeasonalEvent } from "@/components/seasonal"
-import { SportsToday } from "@/components/sports/sports-today"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -20,12 +19,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { useCatalog } from "@/lib/catalog"
-import { countryInfo } from "@/lib/collections"
-import { useDetectedCountry } from "@/lib/country"
 import { cn } from "@/lib/utils"
 import { useLibrary } from "@/stores/library"
-import { useSettings } from "@/stores/settings"
 
 const NAV = [
   { to: "/", label: "Home", icon: House },
@@ -40,11 +35,6 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { pathname, search } = useLocation()
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const favourites = useLibrary((s) => s.favorites.length)
-  const homeCountry = useSettings((s) => s.homeCountry)
-  const detectedCountry = useDetectedCountry(!homeCountry)
-  const { meta } = useCatalog()
-  const code = homeCountry || detectedCountry
-  const country = code ? countryInfo(code, meta) : null
   const seasonal = useSeasonalEvent()
   const closeMobile = React.useCallback(() => {
     setOpenMobile(false)
@@ -153,25 +143,6 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-
-        {country ? (
-          <div className="mx-2 rounded-xl border border-sidebar-border/70 bg-background/40 p-3 group-data-[collapsible=icon]:hidden">
-            <p className="mb-2 flex items-center gap-1.5 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
-              <MapPin className="size-3" /> {homeCountry ? "Your country" : "Suggested country"}
-            </p>
-            <Link
-              to={`/browse?country=${code}`}
-              onClick={closeMobile}
-              className="flex items-center gap-2 rounded-md text-sm font-medium transition-colors hover:text-primary"
-            >
-              <span aria-hidden>{country.flag}</span>
-              <span className="min-w-0 flex-1 truncate">{country.name}</span>
-              <ArrowUpRight className="size-3.5 text-muted-foreground" />
-            </Link>
-          </div>
-        ) : null}
-
-        <SportsToday />
       </SidebarContent>
 
       <SidebarFooter className="gap-3 px-4 pt-3 pb-5 group-data-[collapsible=icon]:px-2">
