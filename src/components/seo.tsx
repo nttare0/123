@@ -1,12 +1,14 @@
 import * as React from "react"
 import { useLocation } from "react-router-dom"
 import { useCatalog } from "@/lib/catalog"
-import { catalogCountryCount, countryTvChannels, radioCount } from "@/lib/collections"
+import { catalogCountryCount, countryTvChannels, newsTvChannels, radioCount } from "@/lib/collections"
 import {
   titles,
   descriptions,
   browseTitle,
   browseDescription,
+  newsTitle,
+  newsDescription,
   radioTitle,
   radioDescription,
   homeDescription,
@@ -30,10 +32,12 @@ export function Seo() {
     const tvCountry = tvSlug ? meta.countries.find((c) => countrySlug(c.name) === tvSlug) : undefined
     const tvCount = tvCountry ? countryTvChannels(tvCountry.code, index.channels).length : 0
     const countries = catalogCountryCount(index.channels)
+    const newsCount = newsTvChannels(index.channels).length
     const title = pathname === "/" ? titles.home
       : pathname === "/browse" ? (search.includes("category=radio") ? radioTitle(radioCount(index.channels)) : browseTitle(countries))
       : channel ? channelTitles(index.channels).get(channel.id) ?? `Watch ${channel.name} Live Free — Vunta`
       : tvCountry ? countryTitle(tvCountry.name, tvCount)
+      : pathname === "/news" ? newsTitle(newsCount)
       : pathname === "/sports" ? titles.sports
       : pathname === "/status" ? titles.status
       : pathname === "/favourites" ? titles.favourites : titles.notFound
@@ -41,6 +45,7 @@ export function Seo() {
       : tvCountry ? countryDescription(tvCountry.name, tvCount)
       : pathname === "/sports" ? descriptions.sports
       : pathname === "/status" ? descriptions.status
+      : pathname === "/news" ? newsDescription(newsCount)
       : pathname === "/browse" ? (search.includes("category=radio") ? radioDescription : browseDescription(countries))
       : pathname === "/favourites" ? descriptions.favourites
       : pathname === "/" ? homeDescription(countries)
@@ -65,7 +70,7 @@ export function Seo() {
     set('meta[property="og:url"]', 'content', canonical)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.append(robots) }
-    robots.content = pathname === "/" || pathname === "/sports" || (pathname === "/browse" && !search) || (watch && channel) || Boolean(tvCountry) ? "index,follow" : "noindex,follow"
+    robots.content = pathname === "/" || pathname === "/sports" || pathname === "/news" || (pathname === "/browse" && !search) || (watch && channel) || Boolean(tvCountry) ? "index,follow" : "noindex,follow"
 
     // Route-level structured data (schema.org) so search engines and
     // AI assistants understand what each page is.
@@ -82,7 +87,11 @@ export function Seo() {
           ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Sports — live schedule", url: `${origin}/sports`,
               description: "Live sports schedule by day: fixtures, scores and times.",
               isPartOf: { "@type": "WebSite", name: "Vunta", url: `${origin}/` } }
-          : channel
+          : pathname === "/news"
+            ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Latest News", url: `${origin}/news`,
+                description: "Latest world news headlines and live news channels to watch free.",
+                isPartOf: { "@type": "WebSite", name: "Vunta", url: `${origin}/` } }
+            : channel
           ? { "@context": "https://schema.org", "@type": "WebPage", name: `${channel.name} — Watch live | Vunta`, url: canonical,
               about: { "@type": "BroadcastChannel", name: channel.name, description: `Watch ${channel.name} live through Vunta's public channel catalog.` },
               breadcrumb: { "@type": "BreadcrumbList", itemListElement: [

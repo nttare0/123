@@ -46,6 +46,12 @@ export const browseTitle = (countries: number) =>
 export const radioTitle = (stations: number) =>
   `Listen to ${roundedCount(stations)} Free Online Radio Stations — ${BRAND}`
 
+export const newsTitle = (newsChannels: number) =>
+  `Latest News & ${roundedCount(newsChannels)} Live News Channels Online Free — ${BRAND}`
+
+export const newsDescription = (newsChannels: number) =>
+  `Read the latest world news headlines and watch ${roundedCount(newsChannels)} live news channels online free — no sign-up, in your browser. News from every country, all day.`
+
 export const homeDescription = (countries: number) =>
   `Watch free live TV from around the world in your browser — no sign-up, no app, no fees. News, sports, radio and more from ${countries} countries. Just press play.`
 

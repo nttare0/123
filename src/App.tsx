@@ -15,6 +15,7 @@ import { BrowsePage } from "@/routes/browse"
 import { CountryTvPage } from "@/routes/country-tv"
 import { FavouritesPage } from "@/routes/favourites"
 import { HomePage } from "@/routes/home"
+import { NewsPage } from "@/routes/news"
 import { NotFoundPage } from "@/routes/not-found"
 import { SportsPage } from "@/routes/sports"
 import { StatusPage } from "@/routes/status"
@@ -42,6 +43,7 @@ function Shell() {
         <Route path="watch/:channelId" element={<WatchPage />} />
         <Route path="tv/:countrySlug" element={<CountryTvPage />} />
         <Route path="favourites" element={<FavouritesPage />} />
+        <Route path="news" element={<NewsPage />} />
         <Route path="sports" element={<SportsPage />} />
         <Route path="status" element={<StatusPage />} />
         <Route path="*" element={<NotFoundPage />} />

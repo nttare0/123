@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, Compass, Heart, House, MapPin, Radio as RadioIcon, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
+import { ArrowUpRight, Compass, Heart, House, MapPin, Newspaper, Radio as RadioIcon, Search, Settings2, Trophy, TvMinimal, X } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
 import { SeasonalHat, useSeasonalEvent } from "@/components/seasonal"
@@ -32,6 +32,7 @@ const NAV = [
   { to: "/browse", label: "Explore channels", icon: Compass },
   { to: "/browse?category=radio", label: "Radio", icon: RadioIcon },
   { to: "/favourites", label: "Favourites", icon: Heart },
+  { to: "/news", label: "News", icon: Newspaper },
   { to: "/sports", label: "Sports", icon: Trophy },
 ]
 

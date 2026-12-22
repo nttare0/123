@@ -48,6 +48,13 @@ export function countryTvChannels<
   return channels.filter((c) => c.country === code && !isRadio(c) && isPlayable(c))
 }
 
+/** Playable news channels — the News page lists only these, never radio. */
+export function newsTvChannels<
+  T extends { categories: string[] } & Partial<Parameters<typeof sourceStats>[0]>,
+>(channels: T[]): T[] {
+  return channels.filter((c) => c.categories.includes("news") && !isRadio(c) && isPlayable(c))
+}
+
 /** How many countries the catalog reaches (the "185 Countries" in titles). */
 export function catalogCountryCount(channels: { country: string }[]): number {
   return new Set(channels.map((c) => c.country)).size
