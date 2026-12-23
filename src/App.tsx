@@ -1,3 +1,4 @@
+import * as React from "react"
 import { ThemeProvider } from "next-themes"
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 
@@ -7,26 +8,38 @@ import { AppLayout } from "@/components/app-layout"
 import { CatalogSplash } from "@/components/catalog-splash"
 import { ErrorBoundary } from "@/components/error-boundary"
 import { PlayerProvider } from "@/components/player/player-context"
+import { Spinner } from "@/components/ui/spinner"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CatalogProvider, useCatalog } from "@/lib/catalog"
 import { isKnownAppPath } from "@/lib/routes"
-import { BrowsePage } from "@/routes/browse"
-import { CountryTvPage } from "@/routes/country-tv"
-import { FavouritesPage } from "@/routes/favourites"
 import { HomePage } from "@/routes/home"
-import { NewsPage } from "@/routes/news"
-import { NotFoundPage } from "@/routes/not-found"
-import { SportsPage } from "@/routes/sports"
-import { StatusPage } from "@/routes/status"
-import { WatchPage } from "@/routes/watch"
+
+// Every other page is code-split: the first load only carries the shell,
+// the home page and the player — each route arrives on first visit as its
+// own small chunk instead of inflating the one bundle everyone downloads.
+const BrowsePage = React.lazy(() => import("@/routes/browse").then((m) => ({ default: m.BrowsePage })))
+const WatchPage = React.lazy(() => import("@/routes/watch").then((m) => ({ default: m.WatchPage })))
+const CountryTvPage = React.lazy(() => import("@/routes/country-tv").then((m) => ({ default: m.CountryTvPage })))
+const FavouritesPage = React.lazy(() => import("@/routes/favourites").then((m) => ({ default: m.FavouritesPage })))
+const NewsPage = React.lazy(() => import("@/routes/news").then((m) => ({ default: m.NewsPage })))
+const SportsPage = React.lazy(() => import("@/routes/sports").then((m) => ({ default: m.SportsPage })))
+const StatusPage = React.lazy(() => import("@/routes/status").then((m) => ({ default: m.StatusPage })))
+const NotFoundPage = React.lazy(() => import("@/routes/not-found").then((m) => ({ default: m.NotFoundPage })))
 
 function Shell() {
   const { status, progress, error } = useCatalog()
   const { pathname } = useLocation()
   // Invalid routes should not depend on a successful catalog download.
   if (!isKnownAppPath(pathname)) {
-    return <><Seo /><NotFoundPage /></>
+    return (
+      <>
+        <Seo />
+        <React.Suspense fallback={<RouteLoading />}>
+          <NotFoundPage />
+        </React.Suspense>
+      </>
+    )
   }
 
   if (status === "loading") return <CatalogSplash progress={progress} />
@@ -36,6 +49,7 @@ function Shell() {
   return (
     <>
     <Seo />
+    <React.Suspense fallback={<RouteLoading />}>
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
@@ -49,7 +63,17 @@ function Shell() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </React.Suspense>
     </>
+  )
+}
+
+/** A quiet placeholder while a route's chunk arrives — the chrome stays. */
+function RouteLoading() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <Spinner className="size-5 text-muted-foreground" />
+    </div>
   )
 }
 
