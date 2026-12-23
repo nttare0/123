@@ -1,8 +1,9 @@
 import * as React from "react"
-import { Newspaper, RefreshCw } from "lucide-react"
+import { ArrowUpRight, Newspaper, RefreshCw } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { ChannelGrid } from "@/components/channel/channel-grid"
+import { ArticleReader } from "@/components/news/article-reader"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/lib/catalog"
@@ -21,14 +22,20 @@ interface FeedState {
   items: Headline[]
 }
 
-/** One headline card: image (or a quiet placeholder), title, byline. */
-function HeadlineCard({ item }: { item: Headline }) {
+/** One headline card: opens the in-app reader, with the source one click away. */
+function HeadlineCard({ item, onOpen }: { item: Headline; onOpen: (item: Headline) => void }) {
   return (
-    <a
-      href={item.url}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40 hover:bg-accent/40"
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(item)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onOpen(item)
+        }
+      }}
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40 hover:bg-accent/40"
     >
       {item.image ? (
         <img
@@ -47,12 +54,25 @@ function HeadlineCard({ item }: { item: Headline }) {
       )}
       <div className="flex flex-1 flex-col gap-1.5 p-3">
         <h3 className="text-sm font-medium leading-snug group-hover:text-primary">{item.title}</h3>
-        <p className="mt-auto text-[0.6875rem] text-muted-foreground">
-          {item.domain}
-          {item.seenAt ? ` · ${formatSeen(item.seenAt)}` : ""}
+        <p className="mt-auto flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+          <span className="min-w-0 truncate">
+            {item.domain}
+            {item.seenAt ? ` · ${formatSeen(item.seenAt)}` : ""}
+          </span>
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={`Open at ${item.domain}`}
+            title={`Open at ${item.domain}`}
+            onClick={(e) => e.stopPropagation()}
+            className="ml-auto shrink-0 rounded p-0.5 hover:text-foreground"
+          >
+            <ArrowUpRight className="size-3.5" />
+          </a>
         </p>
       </div>
-    </a>
+    </div>
   )
 }
 
@@ -70,6 +90,7 @@ export function NewsPage() {
 
   const [scope, setScope] = React.useState<Scope>("world")
   const [feeds, setFeeds] = React.useState<Record<string, FeedState>>({})
+  const [reading, setReading] = React.useState<Headline | null>(null)
 
   const load = React.useCallback((nextScope: Scope, cc: string) => {
     const key = `${nextScope}:${cc}`
@@ -183,7 +204,7 @@ export function NewsPage() {
         ) : feed.items.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {feed.items.slice(0, 24).map((item) => (
-              <HeadlineCard key={item.url} item={item} />
+              <HeadlineCard key={item.url} item={item} onOpen={setReading} />
             ))}
           </div>
         ) : (
@@ -218,6 +239,8 @@ export function NewsPage() {
           <ChannelGrid channels={ordered} />
         </div>
       </section>
+
+      <ArticleReader item={reading} onClose={() => setReading(null)} />
     </div>
   )
 }
