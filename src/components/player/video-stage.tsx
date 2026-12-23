@@ -107,7 +107,7 @@ function clampToViewport(pos: { top: number; left: number }, width: number, heig
  * changes, sidebar collapses and fullscreen toggles.
  */
 export function VideoStage() {
-  const { channel, mode, anchor, stageRef, videoRef, status } = usePlayer()
+  const { channel, mode, anchor, stageRef, videoRef, status, toggleFullscreen } = usePlayer()
   const setSettings = useSettings((s) => s.set)
   const radio = Boolean(channel && isRadio(channel))
   const [rect, setRect] = React.useState<Rect | null>(null)
@@ -115,6 +115,10 @@ export function VideoStage() {
   const [hovering, setHovering] = React.useState(false)
   const [idle, setIdle] = React.useState(false)
   const [dragging, setDragging] = React.useState(false)
+  /* Phones turned to landscape get a window-filling picture — no tap needed. */
+  const [fill, setFill] = React.useState(false)
+  const statusRef = React.useRef(status)
+  statusRef.current = status
 
   /** The viewer's parked position (null = default dock). Mirrors the settings store. */
   const miniPosRef = React.useRef<{ top: number; left: number } | null>(
@@ -134,6 +138,20 @@ export function VideoStage() {
     const apply = () => {
       frame = 0
       if (disposed) return
+
+      // A phone turned sideways while watching TV: the picture takes the
+      // whole window. (Real fullscreen — with rotation lock — is one tap on
+      // the fullscreen button away; this needs no gesture at all.)
+      const coarse = window.matchMedia("(pointer: coarse)").matches
+      const landscape = window.matchMedia("(orientation: landscape)").matches
+      const watching = statusRef.current === "playing" || statusRef.current === "loading"
+      if (mode === "theater" && coarse && landscape && watching && !radio) {
+        setEffective("theater")
+        setFill(true)
+        setRect({ top: 0, left: 0, width: window.innerWidth, height: window.innerHeight })
+        return
+      }
+      setFill(false)
 
       if (mode === "theater" && anchor?.isConnected) {
         const box = anchor.getBoundingClientRect()
@@ -159,6 +177,7 @@ export function VideoStage() {
     apply()
     window.addEventListener("scroll", schedule, { passive: true })
     window.addEventListener("resize", schedule)
+    window.addEventListener("orientationchange", schedule)
     const observer = new ResizeObserver(schedule)
     if (anchor?.isConnected) observer.observe(anchor)
     observer.observe(document.documentElement)
@@ -168,6 +187,7 @@ export function VideoStage() {
       cancelAnimationFrame(frame)
       window.removeEventListener("scroll", schedule)
       window.removeEventListener("resize", schedule)
+      window.removeEventListener("orientationchange", schedule)
       observer.disconnect()
     }
   }, [anchor, channel, mode])
@@ -266,11 +286,23 @@ export function VideoStage() {
     [effective, park, rect],
   )
 
+  /* Double-tap (or double-click) the picture: straight to fullscreen. */
+  const onDoubleClick = React.useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (radio) return
+      if ((e.target as HTMLElement).closest("button, a, input, [role='slider'], [data-no-drag]")) return
+      toggleFullscreen()
+    },
+    [radio, toggleFullscreen],
+  )
+
   return (
     <div
       ref={stageRef}
       data-player-stage=""
       data-mode={effective}
+      data-fill={fill || undefined}
+      onDoubleClick={onDoubleClick}
       data-dragging={dragging || undefined}
       tabIndex={effective === "mini" ? 0 : -1}
       aria-label={
@@ -289,7 +321,8 @@ export function VideoStage() {
       className={cn(
         "fixed z-30 overflow-hidden bg-black text-white shadow-black/40 select-none",
         effective === "hidden" && "pointer-events-none opacity-0",
-        effective === "theater" && "rounded-xl ring-1 ring-border/60 shadow-2xl",
+        effective === "theater" && !fill && "rounded-xl ring-1 ring-border/60 shadow-2xl",
+        fill && "z-40 rounded-none shadow-none",
         effective === "mini" &&
           "rounded-xl ring-1 ring-border/70 shadow-2xl touch-none cursor-grab transition-[top,left,width,height,opacity] duration-300 ease-out motion-reduce:transition-none",
         dragging && "cursor-grabbing transition-none",
