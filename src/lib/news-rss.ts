@@ -241,6 +241,63 @@ export async function loadFeed(feedUrl: string, domain: string): Promise<FeedIte
   throw new Error(`no bridge answered (${errors.join(", ")})`)
 }
 
+/**
+ * Fetch an arbitrary page's HTML through the raw bridges (the JSON bridge
+ * only speaks RSS). Same hedge and bench rules as the feed loader.
+ */
+export async function loadPageHtml(url: string): Promise<string> {
+  const queue = BRIDGES.filter((bridge) => bridge.kind === "raw" && healthy(bridge))
+  const errors: string[] = []
+  for (let i = 0; i < queue.length; i += 1) {
+    const bridge = queue[i]
+    const next = queue[i + 1]
+    const racers: Promise<string>[] = [
+      attemptBridgeText(bridge, url),
+    ]
+    let hedgeTimer: ReturnType<typeof setTimeout> | undefined
+    if (next) {
+      racers.push(
+        new Promise<string>((resolve, reject) => {
+          hedgeTimer = setTimeout(() => {
+            attemptBridgeText(next, url).then(resolve, reject)
+          }, HEDGE_AFTER_MS)
+        }),
+      )
+    }
+    try {
+      const html = await Promise.any(racers)
+      if (hedgeTimer) clearTimeout(hedgeTimer)
+      return html
+    } catch {
+      if (hedgeTimer) clearTimeout(hedgeTimer)
+      markResult(bridge, false)
+      if (next) markResult(next, false)
+      i += next ? 1 : 0
+      errors.push(bridge.id)
+    }
+  }
+  throw new Error(`no bridge answered (${errors.join(", ")})`)
+}
+
+async function attemptBridgeText(bridge: Bridge, url: string): Promise<string> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS)
+  try {
+    const response = await fetch(bridge.build(url), {
+      signal: controller.signal,
+      mode: "cors",
+      credentials: "omit",
+    })
+    if (!response.ok) throw new Error(String(response.status))
+    const html = await response.text()
+    if (html.length < 500) throw new Error("empty page")
+    markResult(bridge, true)
+    return html
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Desks                                                                      */
 /* -------------------------------------------------------------------------- */

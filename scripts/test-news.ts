@@ -20,6 +20,7 @@ import {
   parseFeedXml,
   parseRss2Json,
 } from "../src/lib/news-rss.ts"
+import { sanitizeHtml } from "../src/lib/article.ts"
 
 // — queries —
 assert.equal(headlinesQuery("world", ""), "sourcelang:eng")
@@ -113,4 +114,27 @@ const round = interleave([
 ])
 assert.deepEqual(round.map((i) => i.url), ["1", "3", "2"], "round-robin so no desk owns the top")
 
-console.log("news: ok (42 assertions)")
+// — the article reader's sanitiser —
+assert.equal(sanitizeHtml('<p onclick="evil()">Hello <strong>world</strong></p>'), "<p>Hello <strong>world</strong></p>")
+assert.equal(
+  sanitizeHtml('<script>alert(1)</script><p>Text</p>'),
+  "alert(1)<p>Text</p>",
+  "scripts are unwrapped to text, never kept as code",
+)
+assert.equal(sanitizeHtml('<a href="javascript:evil()">x</a>'), "<a>x</a>", "only http(s) links survive")
+assert.equal(
+  sanitizeHtml('<a href="https://ok.example/a" target="_self" rel="opener">ok</a>'),
+  '<a href="https://ok.example/a" target="_blank" rel="noreferrer noopener">ok</a>',
+)
+assert.equal(sanitizeHtml('<img src="http://insecure.example/x.jpg">'), "", "images must be https")
+assert.equal(
+  sanitizeHtml('<img src="https://ok.example/x.jpg" alt="pic" onerror="evil()">'),
+  '<img src="https://ok.example/x.jpg" alt="pic" loading="lazy">',
+)
+assert.equal(
+  sanitizeHtml("<div><h2>Title</h2><p>Body</p></div>"),
+  "<h2>Title</h2><p>Body</p>",
+  "divs unwrap, the allowed blocks stay",
+)
+
+console.log("news: ok (50 assertions)")
