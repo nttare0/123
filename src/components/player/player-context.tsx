@@ -332,21 +332,83 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [hls.clearPolicyMute, setSettings, settings.volume, videoRef])
 
   /* --- fullscreen ----------------------------------------------------- */
-  const toggleFullscreen = React.useCallback(() => {
-    const stage = stageRef.current
-    if (!stage) return
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined)
-    else
-      stage
-        .requestFullscreen?.()
-        .catch(() => toast.error("Fullscreen was blocked by the browser"))
+  type WebKitVideo = HTMLVideoElement & {
+    webkitEnterFullscreen?: () => void
+    webkitExitFullscreen?: () => void
+    webkitDisplayingFullscreen?: boolean
+  }
+
+  /** On a phone, fullscreen means the show — landscape, edge to edge. */
+  const lockLandscape = React.useCallback(() => {
+    try {
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (orientation: string) => Promise<void>
+      }
+      orientation?.lock?.("landscape")?.catch(() => undefined)
+    } catch {
+      /* orientation lock is a progressive enhancement */
+    }
   }, [])
 
-  React.useEffect(() => {
-    const onFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement))
-    document.addEventListener("fullscreenchange", onFullscreen)
-    return () => document.removeEventListener("fullscreenchange", onFullscreen)
+  const unlockOrientation = React.useCallback(() => {
+    try {
+      screen.orientation?.unlock?.()
+    } catch {
+      /* not supported everywhere */
+    }
   }, [])
+
+  const toggleFullscreen = React.useCallback(() => {
+    const stage = stageRef.current
+    const video = videoRef.current as WebKitVideo | null
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => undefined)
+      return
+    }
+    if (video?.webkitDisplayingFullscreen) {
+      video.webkitExitFullscreen?.()
+      return
+    }
+
+    // iPhone Safari has no element fullscreen; its native video player is the
+    // one that rotates and fills the screen there — so hand the video over.
+    if (stage?.requestFullscreen) {
+      stage
+        .requestFullscreen()
+        .then(() => lockLandscape())
+        .catch(() => {
+          if (video?.webkitEnterFullscreen) video.webkitEnterFullscreen()
+          else toast.error("Fullscreen was blocked by the browser")
+        })
+    } else if (video?.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen()
+    } else {
+      toast.error("Fullscreen was blocked by the browser")
+    }
+  }, [lockLandscape, stageRef, videoRef])
+
+  React.useEffect(() => {
+    const onFullscreen = () => {
+      const active = Boolean(document.fullscreenElement)
+      setIsFullscreen(active)
+      if (!active) unlockOrientation()
+    }
+    document.addEventListener("fullscreenchange", onFullscreen)
+
+    // iPhone's native video fullscreen never fires fullscreenchange.
+    const video = videoRef.current as WebKitVideo | null
+    const onNativeEnter = () => setIsFullscreen(true)
+    const onNativeExit = () => setIsFullscreen(false)
+    video?.addEventListener("webkitbeginfullscreen", onNativeEnter)
+    video?.addEventListener("webkitendfullscreen", onNativeExit)
+
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreen)
+      video?.removeEventListener("webkitbeginfullscreen", onNativeEnter)
+      video?.removeEventListener("webkitendfullscreen", onNativeExit)
+    }
+  }, [unlockOrientation, videoRef])
 
   /* --- channel stepping ---------------------------------------------- */
   const effectiveQueue = React.useMemo(() => {
