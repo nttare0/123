@@ -4,6 +4,7 @@ import { countryTvChannels, catalogCountryCount, newsTvChannels } from "../src/l
 import {
   titles,
   descriptions,
+  homeDescription,
   browseTitle,
   browseDescription,
   newsTitle,
@@ -122,6 +123,18 @@ await writeFile(
   }),
 )
 
+// The Home page. Its shell was never rewritten before, so the static
+// fallback description in index.html (with a stale country count) was what
+// crawlers and link previews actually received. Now the real count ships.
+await writeFile(
+  "dist/index.html",
+  shell({
+    title: titles.home,
+    description: homeDescription(catalogCountryCount(expanded)),
+    path: "/",
+  }),
+)
+
 // Each production URL gets its own sitemap listing its own URLs.
 const pages = [
   "/",
@@ -135,9 +148,10 @@ const pages = [
   ...listable.map((c) => `/watch/${c.id}`),
 ]
 if (pages.length < 8000) throw new Error(`sitemap suspiciously small: ${pages.length} URLs`)
+const lastmod = new Date().toISOString().slice(0, 10)
 const xml = (origin: string) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
-    .map((p) => `<url><loc>${esc(origin + p)}</loc></url>`)
+    .map((p) => `<url><loc>${esc(origin + p)}</loc><lastmod>${lastmod}</lastmod></url>`)
     .join("\n")}\n</urlset>\n`
 await writeFile("dist/sitemap-zepvi.xml", xml("https://zepvi.vercel.app"))
 await writeFile("dist/sitemap-vunta.xml", xml("https://vunta.vercel.app"))
