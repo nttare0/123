@@ -79,7 +79,7 @@ export function SettingsDialog({
           <Separator />
           <Row
             title="TV mode"
-            description="Bigger interface, remote-control navigation, full-screen playback. Automatic detects smart-TV browsers."
+            description="Remote-control navigation with big, obvious focus rings. Automatic detects smart-TV browsers."
           >
             <div className="flex rounded-lg border p-0.5" role="radiogroup" aria-label="TV mode">
               {(["auto", "on", "off"] as const).map((value) => (
