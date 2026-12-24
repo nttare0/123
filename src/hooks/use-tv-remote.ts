@@ -136,6 +136,15 @@ export function useTvRemote({ enabled = true, onBack, onSelect }: TvRemoteOption
       if (target?.closest(BLOCKED)) return
 
       const key = event.key
+
+      // The remote's own Back/Return key: Tizen sends 10009, webOS sends 461.
+      if (event.keyCode === 10009 || event.keyCode === 461 || key === "GoBack" || key === "BrowserBack") {
+        if (handlers.current.onBack) {
+          event.preventDefault()
+          handlers.current.onBack()
+        }
+        return
+      }
       const directionMap: Record<string, Direction> = {
         ArrowUp: "up",
         ArrowDown: "down",

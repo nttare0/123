@@ -18,6 +18,8 @@ export interface SettingsState {
   muted: boolean
   /** Where the viewer last parked the mini player (null = default dock). */
   miniPlayerPos: { top: number; left: number } | null
+  /** Remote-control posture: "auto" detects televisions, "on"/"off" force it. */
+  tvMode: "auto" | "on" | "off"
   set: (patch: Partial<SettingsState>) => void
 }
 
@@ -31,6 +33,7 @@ const DEFAULTS = {
   volume: 1,
   muted: false,
   miniPlayerPos: null,
+  tvMode: "auto" as const,
 }
 
 const KEYS = Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]

@@ -28,6 +28,7 @@ function HeadlineCard({ item, onOpen }: { item: Headline; onOpen: (item: Headlin
     <div
       role="button"
       tabIndex={0}
+      data-tv-item=""
       onClick={() => onOpen(item)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
