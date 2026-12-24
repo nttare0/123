@@ -253,14 +253,11 @@
 }
 
 /*
- * TV posture — the app is being driven by a remote, from a sofa. Everything
- * scales up a notch (rem-based spacing and type grow together), and focus
- * rings go fat so the active element is unmistakable across a living room.
+ * TV posture — the app is being driven by a remote, from a sofa. The layout
+ * itself stays exactly as it is everywhere else (it was tried larger and the
+ * interface just felt big); what changes is the focus: rings go fat so the
+ * active element is unmistakable across a living room.
  */
-html.tv-mode {
-  font-size: 125%;
-}
-
 html.tv-mode :focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 3px;

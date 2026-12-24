@@ -188,6 +188,7 @@ export function WatchPage() {
                   <button
                     key={`${source.url}-${i}`}
                     type="button"
+                    data-tv-item=""
                     onClick={() => player.selectSource(i)}
                     aria-pressed={active}
                     className={cn(

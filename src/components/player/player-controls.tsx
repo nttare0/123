@@ -41,6 +41,7 @@ function Icon({
           variant="ghost"
           size="icon"
           aria-label={label}
+          data-tv-item=""
           onClick={onClick}
           className={cn("size-9 text-white/80 hover:bg-white/15 hover:text-white", className)}
         >
@@ -128,6 +129,7 @@ export function PlayerControls({
         idle && "pointer-events-none opacity-0",
       )}
       onPointerMove={onWake}
+      onFocusCapture={onWake}
     >
       <div className="flex items-center gap-3 bg-gradient-to-b from-black/75 to-transparent p-3 sm:p-4">
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-white sm:text-base">

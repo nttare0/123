@@ -3,7 +3,7 @@
  * the 404 page without waiting for the channel catalog to download, so this
  * list must stay in sync with the router in src/App.tsx.
  */
-const KNOWN_PATHS = ["/", "/browse", "/favourites", "/news", "/sports", "/status"]
+const KNOWN_PATHS = ["/", "/browse", "/favourites", "/news", "/sports", "/status", "/tv-preview"]
 
 export function isKnownAppPath(pathname: string): boolean {
   return (

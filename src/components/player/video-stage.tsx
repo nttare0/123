@@ -141,13 +141,14 @@ export function VideoStage() {
 
       // A phone turned sideways while watching TV: the picture takes the
       // whole window. (Real fullscreen — with rotation lock — is one tap on
-      // the fullscreen button away; this needs no gesture at all.) A detected
-      // television gets the same treatment permanently — the show is the UI.
+      // the fullscreen button away; this needs no gesture at all.) On a
+      // television the player deliberately stays in its normal place in the
+      // page — filling the window there trapped the remote with nowhere to
+      // go but Back, so the page around it stays visible and navigable.
       const coarse = window.matchMedia("(pointer: coarse)").matches
       const landscape = window.matchMedia("(orientation: landscape)").matches
       const watching = statusRef.current === "playing" || statusRef.current === "loading"
-      const tvMode = document.documentElement.classList.contains("tv-mode")
-      if (mode === "theater" && !radio && (tvMode || (coarse && landscape && watching))) {
+      if (mode === "theater" && coarse && landscape && watching && !radio) {
         setEffective("theater")
         setFill(true)
         setRect({ top: 0, left: 0, width: window.innerWidth, height: window.innerHeight })
