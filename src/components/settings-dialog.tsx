@@ -77,6 +77,30 @@ export function SettingsDialog({
             />
           </Row>
           <Separator />
+          <Row
+            title="TV mode"
+            description="Bigger interface, remote-control navigation, full-screen playback. Automatic detects smart-TV browsers."
+          >
+            <div className="flex rounded-lg border p-0.5" role="radiogroup" aria-label="TV mode">
+              {(["auto", "on", "off"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.tvMode === value}
+                  onClick={() => set({ tvMode: value })}
+                  className={
+                    settings.tvMode === value
+                      ? "rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"
+                      : "rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  }
+                >
+                  {value === "auto" ? "Auto" : value === "on" ? "On" : "Off"}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Separator />
           <Row title="Autoplay" description="Start the stream as soon as a channel is opened." htmlFor="autoplay">
             <Switch
               id="autoplay"

@@ -253,6 +253,25 @@
 }
 
 /*
+ * TV posture — the app is being driven by a remote, from a sofa. Everything
+ * scales up a notch (rem-based spacing and type grow together), and focus
+ * rings go fat so the active element is unmistakable across a living room.
+ */
+html.tv-mode {
+  font-size: 125%;
+}
+
+html.tv-mode :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
+html.tv-mode [data-tv-focused="true"] {
+  outline-width: 4px;
+  outline-offset: 4px;
+}
+
+/*
  * Reduced motion (modern-web-guidance "motion"): persistent animation is
  * opt-in only — the static end state stays visible and colour transitions
  * remain. Handled per-animation, not via a global animation-duration hack.

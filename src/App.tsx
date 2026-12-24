@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CatalogProvider, useCatalog } from "@/lib/catalog"
 import { isKnownAppPath } from "@/lib/routes"
+import { useTvMode } from "@/hooks/use-tv-mode"
 import { HomePage } from "@/routes/home"
 
 // Every other page is code-split: the first load only carries the shell,
@@ -30,6 +31,8 @@ const NotFoundPage = React.lazy(() => import("@/routes/not-found").then((m) => (
 function Shell() {
   const { status, progress, error } = useCatalog()
   const { pathname } = useLocation()
+  // Device posture: televisions get the tv-mode class on every screen.
+  useTvMode()
   // Invalid routes should not depend on a successful catalog download.
   if (!isKnownAppPath(pathname)) {
     return (

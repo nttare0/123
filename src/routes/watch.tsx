@@ -47,6 +47,9 @@ export function WatchPage() {
 
   const onChannelPage = player.mode === "theater"
   const focusOnItem = () =>
+    // On a television the arrows belong to remote navigation, not channel
+    // stepping — the focus engine consumes them first.
+    document.documentElement.classList.contains("tv-mode") ||
     (document.activeElement as HTMLElement | null)?.matches?.("[data-tv-item]") === true
 
   useHotkeys(
