@@ -19,6 +19,7 @@ export const titles = {
   sports: "Watch Free Live Sports Scores & Fixtures — Vunta",
   status: "System Status & Uptime — Vunta",
   favourites: "Your Favourites — Vunta",
+  tvPreview: "Vunta on Your TV — Interactive Preview — Vunta",
   notFound: "Page Not Found — Vunta",
 } as const
 
@@ -29,6 +30,8 @@ export const descriptions = {
     "Day-by-day uptime of Vunta's web app, playback, radio and party services — public probes and 90 days of history, free for anyone to check anytime.",
   favourites:
     "Your saved channels, kept in this browser only — free, private and no sign-up. Open a channel and tap the heart to keep it here for next time.",
+  tvPreview:
+    "See how Vunta looks and works on a television: the real site runs in TV mode inside a TV frame, with a working remote. Arrows move, OK opens, Back returns.",
   notFound:
     "That page is not here — but free live TV is. Browse thousands of channels in your browser, no sign-up needed. Search or head home to start watching.",
 } as const

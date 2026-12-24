@@ -33,10 +33,26 @@ const OVERRIDE_KEY = "live-tv-hub:tv-mode"
 
 export type TvModeSetting = "auto" | "on" | "off"
 
-/** The remembered explicit choice, if the visitor ever made one. */
+/** True when the page is running inside a frame (the TV preview page). */
+function isFramed(): boolean {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+/**
+ * The remembered explicit choice, if the visitor ever made one. A choice
+ * made inside a frame (the interactive TV preview) lasts for that visit
+ * only — a preview must never flip the visitor's normal browsing into TV
+ * mode for good.
+ */
 export function tvModeOverride(): "on" | "off" | null {
   try {
-    const value = localStorage.getItem(OVERRIDE_KEY)
+    const local = localStorage.getItem(OVERRIDE_KEY)
+    const session = sessionStorage.getItem(OVERRIDE_KEY)
+    const value = isFramed() ? (session ?? local) : (local ?? session)
     return value === "on" || value === "off" ? value : null
   } catch {
     return null
@@ -45,8 +61,14 @@ export function tvModeOverride(): "on" | "off" | null {
 
 export function setTvModeOverride(value: "on" | "off" | null) {
   try {
-    if (value === null) localStorage.removeItem(OVERRIDE_KEY)
-    else localStorage.setItem(OVERRIDE_KEY, value)
+    const store = isFramed() ? sessionStorage : localStorage
+    if (value === null) {
+      store.removeItem(OVERRIDE_KEY)
+      if (store === localStorage) sessionStorage.removeItem(OVERRIDE_KEY)
+    } else {
+      store.setItem(OVERRIDE_KEY, value)
+      if (store === localStorage) sessionStorage.removeItem(OVERRIDE_KEY)
+    }
   } catch {
     /* private mode: the choice lasts for this page only */
   }

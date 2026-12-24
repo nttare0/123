@@ -12,6 +12,7 @@ function main() {
   assert.ok(isKnownAppPath("/browse"))
   assert.ok(isKnownAppPath("/favourites"))
   assert.ok(isKnownAppPath("/sports"))
+  assert.ok(isKnownAppPath("/tv-preview"))
 
   // channel pages: any single-segment id after /watch/
   assert.ok(isKnownAppPath("/watch/cnn"))

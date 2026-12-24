@@ -40,6 +40,7 @@ export function Seo() {
       : pathname === "/news" ? newsTitle(newsCount)
       : pathname === "/sports" ? titles.sports
       : pathname === "/status" ? titles.status
+      : pathname === "/tv-preview" ? titles.tvPreview
       : pathname === "/favourites" ? titles.favourites : titles.notFound
     const description = channel ? channelDescription(channel.name)
       : tvCountry ? countryDescription(tvCountry.name, tvCount)
@@ -48,6 +49,7 @@ export function Seo() {
       : pathname === "/news" ? newsDescription(newsCount)
       : pathname === "/browse" ? (search.includes("category=radio") ? radioDescription : browseDescription(countries))
       : pathname === "/favourites" ? descriptions.favourites
+      : pathname === "/tv-preview" ? descriptions.tvPreview
       : pathname === "/" ? homeDescription(countries)
       : descriptions.notFound
     document.title = title

@@ -27,6 +27,7 @@ const NewsPage = React.lazy(() => import("@/routes/news").then((m) => ({ default
 const SportsPage = React.lazy(() => import("@/routes/sports").then((m) => ({ default: m.SportsPage })))
 const StatusPage = React.lazy(() => import("@/routes/status").then((m) => ({ default: m.StatusPage })))
 const NotFoundPage = React.lazy(() => import("@/routes/not-found").then((m) => ({ default: m.NotFoundPage })))
+const TvPreviewPage = React.lazy(() => import("@/routes/tv-preview").then((m) => ({ default: m.TvPreviewPage })))
 
 function Shell() {
   const { status, progress, error } = useCatalog()
@@ -63,6 +64,7 @@ function Shell() {
         <Route path="news" element={<NewsPage />} />
         <Route path="sports" element={<SportsPage />} />
         <Route path="status" element={<StatusPage />} />
+        <Route path="tv-preview" element={<TvPreviewPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
