@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
 import type { Channel } from "../src/lib/iptv/types.ts"
-import { clampPlayerRect } from "../src/lib/player-layout.ts"
+import { clampPlayerRect, fitPlayerRect } from "../src/lib/player-layout.ts"
 const channel = { id: "test", name: "Test", country: "RW", categories: [], languages: [], sources: [
   { url: "https://example.com/live.m3u8", labels: ["Geo-blocked", "Not 24/7"], referrer: false, userAgent: false },
   { url: "http://example.com/live.m3u8", labels: [], referrer: false, userAgent: false },
@@ -52,24 +52,36 @@ assert.deepEqual(selectSources(radio, true).map((source) => source.url), [
   "http://example.com/radio",
 ])
 
-// Theater geometry stays inside the viewport, even for off-screen or oversized
-// anchor boxes, and is never enlarged just to fill available space.
-assert.deepEqual(clampPlayerRect({ top: -20, left: -30, width: 100, height: 50 }, 400, 300), {
-  top: 0,
-  left: 0,
-  width: 100,
-  height: 50,
-})
-assert.deepEqual(clampPlayerRect({ top: 100, left: 100, width: 800, height: 600 }, 400, 300), {
-  top: 0,
-  left: 0,
-  width: 400,
-  height: 300,
-})
-assert.deepEqual(clampPlayerRect({ top: 0, left: 0, width: 200, height: 100 }, 400, 300, 10), {
-  top: 10,
-  left: 10,
-  width: 200,
-  height: 100,
-})
+// Theater geometry stays inside the available viewport, including the sticky
+// header and the current player column, without changing its aspect ratio.
+const theaterBounds = { top: 73, left: 16, right: 1344, bottom: 670 }
+assert.deepEqual(
+  fitPlayerRect({ top: 73, left: 16, width: 1328, height: 747 }, theaterBounds),
+  { top: 73, left: 16, width: 1061.3333333333333, height: 597 },
+)
+assert.deepEqual(
+  fitPlayerRect({ top: 73, left: 16, width: 960, height: 540 }, {
+    top: 73,
+    left: 16,
+    right: 976,
+    bottom: 670,
+  }),
+  { top: 73, left: 16, width: 960, height: 540 },
+)
+assert.deepEqual(
+  fitPlayerRect({ top: -20, left: -30, width: 100, height: 50 }, { top: 10, left: 10, right: 390, bottom: 290 }),
+  { top: 10, left: 10, width: 100, height: 50 },
+)
+assert.deepEqual(
+  fitPlayerRect({ top: 100, left: 100, width: 800, height: 600 }, { top: 0, left: 0, right: 400, bottom: 300 }),
+  { top: 0, left: 0, width: 400, height: 300 },
+)
+assert.deepEqual(
+  fitPlayerRect({ top: 0, left: 0, width: 200, height: 100 }, { top: 10, left: 10, right: 390, bottom: 290 }),
+  { top: 10, left: 10, width: 200, height: 100 },
+)
+assert.deepEqual(
+  clampPlayerRect({ top: -20, left: -30, width: 100, height: 50 }, 400, 300),
+  { top: 0, left: 0, width: 100, height: 50 },
+)
 console.log("Playback filtering: HTTPS, radio safety, source ordering, viewport layout and catalog preservation passed.")

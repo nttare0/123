@@ -5,15 +5,50 @@ export interface PlayerRect {
   height: number
 }
 
+export interface PlayerBounds {
+  top: number
+  left: number
+  right: number
+  bottom: number
+}
+
 function finite(value: number, fallback = 0): number {
   return Number.isFinite(value) ? value : fallback
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max)
+}
+
 /**
- * Fit a player rectangle inside a viewport without changing its aspect ratio.
- * The rectangle is never enlarged; if it is too large, it is scaled down and
- * then moved back inside the available area.
+ * Fit a fixed player rectangle inside the available viewport rectangle.
+ * The rectangle keeps its aspect ratio and is never enlarged.
  */
+export function fitPlayerRect(rect: PlayerRect, bounds: PlayerBounds): PlayerRect {
+  const leftBound = finite(bounds.left)
+  const topBound = finite(bounds.top)
+  const rightBound = Math.max(leftBound, finite(bounds.right, leftBound))
+  const bottomBound = Math.max(topBound, finite(bounds.bottom, topBound))
+  const availableWidth = rightBound - leftBound
+  const availableHeight = bottomBound - topBound
+  const width = Math.max(0, finite(rect.width))
+  const height = Math.max(0, finite(rect.height))
+  const scale = Math.min(
+    1,
+    width > 0 ? availableWidth / width : 1,
+    height > 0 ? availableHeight / height : 1,
+  )
+  const fittedWidth = width * scale
+  const fittedHeight = height * scale
+  const maxLeft = Math.max(leftBound, rightBound - fittedWidth)
+  const maxTop = Math.max(topBound, bottomBound - fittedHeight)
+  const left = clamp(finite(rect.left, leftBound), leftBound, maxLeft)
+  const top = clamp(finite(rect.top, topBound), topBound, maxTop)
+
+  return { top, left, width: fittedWidth, height: fittedHeight }
+}
+
+/** Viewport-only convenience wrapper for callers that do not have a column. */
 export function clampPlayerRect(
   rect: PlayerRect,
   viewportWidth: number,
@@ -22,23 +57,12 @@ export function clampPlayerRect(
 ): PlayerRect {
   const vw = Math.max(0, finite(viewportWidth))
   const vh = Math.max(0, finite(viewportHeight))
-  const width = Math.max(0, finite(rect.width))
-  const height = Math.max(0, finite(rect.height))
   const padX = Math.min(Math.max(0, finite(padding)), vw / 2)
   const padY = Math.min(Math.max(0, finite(padding)), vh / 2)
-  const availableWidth = Math.max(0, vw - padX * 2)
-  const availableHeight = Math.max(0, vh - padY * 2)
-  const scale = Math.min(
-    1,
-    width > 0 ? availableWidth / width : 1,
-    height > 0 ? availableHeight / height : 1,
-  )
-  const fittedWidth = width * scale
-  const fittedHeight = height * scale
-  const maxLeft = Math.max(padX, vw - fittedWidth - padX)
-  const maxTop = Math.max(padY, vh - fittedHeight - padY)
-  const left = Math.min(Math.max(finite(rect.left, padX), padX), maxLeft)
-  const top = Math.min(Math.max(finite(rect.top, padY), padY), maxTop)
-
-  return { top, left, width: fittedWidth, height: fittedHeight }
+  return fitPlayerRect(rect, {
+    top: padY,
+    left: padX,
+    right: vw - padX,
+    bottom: vh - padY,
+  })
 }

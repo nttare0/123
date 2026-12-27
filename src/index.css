@@ -231,9 +231,10 @@
 
 /*
  * The video surface is a fixed layer, initially aligned with a placeholder in
- * the page. Theater geometry stays fixed while scrolling. Fullscreen puts it in
- * the browser's top layer, so the measured geometry has to be overridden —
- * otherwise the video keeps its window-relative box.
+ * the page. Theater geometry stays fixed while scrolling and is refitted only
+ * for viewport or player-slot changes. Fullscreen puts it in the browser's top
+ * layer, so the measured geometry has to be overridden — otherwise the video
+ * keeps its window-relative box.
  */
 [data-player-stage]:fullscreen {
   inset: 0 !important;

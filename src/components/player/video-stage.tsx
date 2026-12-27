@@ -6,7 +6,7 @@ import { PlayerOverlay } from "@/components/player/player-overlay"
 import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
 import { isRadio } from "@/lib/collections"
 import type { Channel } from "@/lib/iptv/types"
-import { clampPlayerRect, type PlayerRect } from "@/lib/player-layout"
+import { fitPlayerRect, type PlayerRect } from "@/lib/player-layout"
 import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
 
@@ -91,6 +91,35 @@ function clampToViewport(pos: { top: number; left: number }, width: number, heig
   }
 }
 
+/** Measure the theater slot without letting it cover the sticky header. */
+function theaterRectFor(anchor: HTMLElement): Rect | null {
+  const box = anchor.getBoundingClientRect()
+  if (box.width <= 0 || box.height <= 0) return null
+
+  const viewportWidth = window.innerWidth
+  const viewportHeight = window.innerHeight
+  const compact = viewportWidth < 640
+  const padding = compact ? 0 : 16
+  const header = document.querySelector<HTMLElement>("[data-slot='sidebar-inset'] > header")
+  const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0)
+  const top = headerBottom + (compact ? 0 : 16)
+  const viewportRight = Math.max(padding, viewportWidth - padding)
+  const viewportBottom = Math.max(top, viewportHeight - padding)
+
+  // Keep the surface inside the current player column. In particular, opening
+  // the watch-party panel must not leave the old, wider player covering it.
+  const anchorLeft = Math.max(padding, box.left)
+  const anchorRight = Math.min(viewportRight, box.left + box.width)
+  const useAnchorColumn = anchorRight > anchorLeft
+  const left = useAnchorColumn ? anchorLeft : padding
+  const right = useAnchorColumn ? anchorRight : viewportRight
+
+  return fitPlayerRect(
+    { top: box.top, left: box.left, width: box.width, height: box.height },
+    { top, left, right, bottom: viewportBottom },
+  )
+}
+
 /**
  * The one and only <video> element.
  *
@@ -135,7 +164,7 @@ export function VideoStage() {
     let frame = 0
     let disposed = false
 
-    const apply = (followAnchor = true) => {
+    const apply = () => {
       frame = 0
       if (disposed) return
 
@@ -158,31 +187,21 @@ export function VideoStage() {
       setFill(false)
 
       if (mode === "theater" && anchor?.isConnected) {
-        // Theater is a fixed surface now. Once its rectangle is chosen, scroll
-        // and anchor movement must not drag it around the page.
-        if (theaterRectRef.current) {
-          const next = clampPlayerRect(theaterRectRef.current, window.innerWidth, window.innerHeight)
-          theaterRectRef.current = next
-          setEffective("theater")
-          setRect(next)
-          return
-        }
+        const box = anchor.getBoundingClientRect()
+        const visible =
+          box.width > 200 &&
+          box.height > 0 &&
+          box.bottom > 160 &&
+          box.top < window.innerHeight - 80 &&
+          box.right > 0 &&
+          box.left < window.innerWidth
 
-        if (followAnchor) {
-          const box = anchor.getBoundingClientRect()
-          const visible =
-            box.width > 200 &&
-            box.height > 0 &&
-            box.bottom > 160 &&
-            box.top < window.innerHeight - 80 &&
-            box.right > 0 &&
-            box.left < window.innerWidth
-          if (visible) {
-            const next = clampPlayerRect(
-              { top: box.top, left: box.left, width: box.width, height: box.height },
-              window.innerWidth,
-              window.innerHeight,
-            )
+        // Scrolling never calls apply while theater is active. A slot resize
+        // (party panel, sidebar, or viewport) does, and must measure the new
+        // column rather than clamping the old rectangle.
+        if (theaterRectRef.current || visible) {
+          const next = theaterRectFor(anchor)
+          if (next && next.width > 0 && next.height > 0) {
             theaterRectRef.current = next
             setEffective("theater")
             setRect(next)
@@ -198,27 +217,23 @@ export function VideoStage() {
       setRect(custom ? { ...base, ...clampToViewport(custom, base.width, base.height) } : base)
     }
 
-    const schedule = (followAnchor = true) => {
+    const schedule = () => {
       if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        apply(followAnchor)
-      })
+      frame = requestAnimationFrame(apply)
     }
     const onScroll = () => {
       // Do not follow the page slot while the theater surface is open.
       if (effectiveRef.current === "theater") return
-      schedule(true)
+      schedule()
     }
-    const onViewportChange = () => schedule(true)
+    const onViewportChange = () => schedule()
 
-    apply(true)
+    apply()
     window.addEventListener("scroll", onScroll, { passive: true })
     window.addEventListener("resize", onViewportChange)
     window.addEventListener("orientationchange", onViewportChange)
     const observer = new ResizeObserver(onViewportChange)
     if (anchor?.isConnected) observer.observe(anchor)
-    observer.observe(document.documentElement)
 
     return () => {
       disposed = true
