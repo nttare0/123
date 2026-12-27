@@ -6,6 +6,7 @@ import { PlayerOverlay } from "@/components/player/player-overlay"
 import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
 import { isRadio } from "@/lib/collections"
 import type { Channel } from "@/lib/iptv/types"
+import { clampPlayerRect, type PlayerRect } from "@/lib/player-layout"
 import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
 
@@ -67,12 +68,7 @@ function RadioFace({ channel }: { channel: Channel }) {
   )
 }
 
-interface Rect {
-  top: number
-  left: number
-  width: number
-  height: number
-}
+type Rect = PlayerRect
 
 /** Keep at least this much of the mini player on-screen while dragging. */
 const EDGE_PAD = 8
@@ -99,7 +95,7 @@ function clampToViewport(pos: { top: number; left: number }, width: number, heig
  * The one and only <video> element.
  *
  * It lives in a fixed layer that morphs between three shapes:
- *   theater — exactly on top of the placeholder the watch page reserves
+ *   theater — a fixed viewport surface, initially aligned with the page slot
  *   mini    — a floating dock, so navigating away never interrupts playback
  *   hidden  — parked off-screen (kept mounted so the media pipeline survives)
  *
@@ -119,6 +115,9 @@ export function VideoStage() {
   const [fill, setFill] = React.useState(false)
   const statusRef = React.useRef(status)
   statusRef.current = status
+  const effectiveRef = React.useRef(effective)
+  effectiveRef.current = effective
+  const theaterRectRef = React.useRef<Rect | null>(null)
 
   /** The viewer's parked position (null = default dock). Mirrors the settings store. */
   const miniPosRef = React.useRef<{ top: number; left: number } | null>(
@@ -127,6 +126,7 @@ export function VideoStage() {
   const dragRef = React.useRef<{ id: number; dx: number; dy: number } | null>(null)
 
   React.useLayoutEffect(() => {
+    theaterRectRef.current = null
     if (!channel) {
       setEffective("hidden")
       return
@@ -135,7 +135,7 @@ export function VideoStage() {
     let frame = 0
     let disposed = false
 
-    const apply = () => {
+    const apply = (followAnchor = true) => {
       frame = 0
       if (disposed) return
 
@@ -149,6 +149,7 @@ export function VideoStage() {
       const landscape = window.matchMedia("(orientation: landscape)").matches
       const watching = statusRef.current === "playing" || statusRef.current === "loading"
       if (mode === "theater" && coarse && landscape && watching && !radio) {
+        theaterRectRef.current = null
         setEffective("theater")
         setFill(true)
         setRect({ top: 0, left: 0, width: window.innerWidth, height: window.innerHeight })
@@ -157,40 +158,74 @@ export function VideoStage() {
       setFill(false)
 
       if (mode === "theater" && anchor?.isConnected) {
-        const box = anchor.getBoundingClientRect()
-        const visible =
-          box.width > 200 && box.bottom > 160 && box.top < window.innerHeight - 80
-        if (visible) {
+        // Theater is a fixed surface now. Once its rectangle is chosen, scroll
+        // and anchor movement must not drag it around the page.
+        if (theaterRectRef.current) {
+          const next = clampPlayerRect(theaterRectRef.current, window.innerWidth, window.innerHeight)
+          theaterRectRef.current = next
           setEffective("theater")
-          setRect({ top: box.top, left: box.left, width: box.width, height: box.height })
+          setRect(next)
           return
+        }
+
+        if (followAnchor) {
+          const box = anchor.getBoundingClientRect()
+          const visible =
+            box.width > 200 &&
+            box.height > 0 &&
+            box.bottom > 160 &&
+            box.top < window.innerHeight - 80 &&
+            box.right > 0 &&
+            box.left < window.innerWidth
+          if (visible) {
+            const next = clampPlayerRect(
+              { top: box.top, left: box.left, width: box.width, height: box.height },
+              window.innerWidth,
+              window.innerHeight,
+            )
+            theaterRectRef.current = next
+            setEffective("theater")
+            setRect(next)
+            return
+          }
         }
       }
 
+      theaterRectRef.current = null
       setEffective("mini")
       const base = dockRect(radio)
       const custom = miniPosRef.current
       setRect(custom ? { ...base, ...clampToViewport(custom, base.width, base.height) } : base)
     }
 
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(apply)
+    const schedule = (followAnchor = true) => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        apply(followAnchor)
+      })
     }
+    const onScroll = () => {
+      // Do not follow the page slot while the theater surface is open.
+      if (effectiveRef.current === "theater") return
+      schedule(true)
+    }
+    const onViewportChange = () => schedule(true)
 
-    apply()
-    window.addEventListener("scroll", schedule, { passive: true })
-    window.addEventListener("resize", schedule)
-    window.addEventListener("orientationchange", schedule)
-    const observer = new ResizeObserver(schedule)
+    apply(true)
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onViewportChange)
+    window.addEventListener("orientationchange", onViewportChange)
+    const observer = new ResizeObserver(onViewportChange)
     if (anchor?.isConnected) observer.observe(anchor)
     observer.observe(document.documentElement)
 
     return () => {
       disposed = true
       cancelAnimationFrame(frame)
-      window.removeEventListener("scroll", schedule)
-      window.removeEventListener("resize", schedule)
-      window.removeEventListener("orientationchange", schedule)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onViewportChange)
+      window.removeEventListener("orientationchange", onViewportChange)
       observer.disconnect()
     }
   }, [anchor, channel, mode])

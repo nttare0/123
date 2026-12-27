@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
 import type { Channel } from "../src/lib/iptv/types.ts"
+import { clampPlayerRect } from "../src/lib/player-layout.ts"
 const channel = { id: "test", name: "Test", country: "RW", categories: [], languages: [], sources: [
   { url: "https://example.com/live.m3u8", labels: ["Geo-blocked", "Not 24/7"], referrer: false, userAgent: false },
   { url: "http://example.com/live.m3u8", labels: [], referrer: false, userAgent: false },
@@ -50,4 +51,25 @@ assert.deepEqual(selectSources(radio, true).map((source) => source.url), [
   "https://example.com/radio",
   "http://example.com/radio",
 ])
-console.log("Playback filtering: HTTPS, radio safety, source ordering, header settings and catalog preservation passed.")
+
+// Theater geometry stays inside the viewport, even for off-screen or oversized
+// anchor boxes, and is never enlarged just to fill available space.
+assert.deepEqual(clampPlayerRect({ top: -20, left: -30, width: 100, height: 50 }, 400, 300), {
+  top: 0,
+  left: 0,
+  width: 100,
+  height: 50,
+})
+assert.deepEqual(clampPlayerRect({ top: 100, left: 100, width: 800, height: 600 }, 400, 300), {
+  top: 0,
+  left: 0,
+  width: 400,
+  height: 300,
+})
+assert.deepEqual(clampPlayerRect({ top: 0, left: 0, width: 200, height: 100 }, 400, 300, 10), {
+  top: 10,
+  left: 10,
+  width: 200,
+  height: 100,
+})
+console.log("Playback filtering: HTTPS, radio safety, source ordering, viewport layout and catalog preservation passed.")
