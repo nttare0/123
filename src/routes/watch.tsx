@@ -21,7 +21,7 @@ import { httpsOnly, useSettings } from "@/stores/settings"
 export function WatchPage() {
   const { channelId } = useParams<{ channelId: string }>()
   const location = useLocation()
-  const { index, meta, getChannel } = useCatalog()
+  const { index, meta, getChannel, streamsReady } = useCatalog()
   const player = usePlayer()
   const settings = useSettings()
   const setSettings = useSettings((s) => s.set)
@@ -216,7 +216,7 @@ export function WatchPage() {
           </section>
         ) : null}
 
-        {player.sources.length === 0 ? (
+        {player.sources.length === 0 && streamsReady ? (
           <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
             <p>{unavailableSourceNote(channel, settings.hideHeaderOnly)}</p>
             {settings.hideHeaderOnly && canShowHeaderOnly ? (
