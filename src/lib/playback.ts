@@ -34,6 +34,22 @@ export function selectSources(channel: Channel, hideHeaderOnly: boolean): Stream
     .map(({ source }) => source)
 }
 
+/**
+ * Last-resort sources hidden by the header filter. These are still direct
+ * browser requests; the fallback merely gives links that may work without the
+ * advertised custom headers a chance after the normal sources have failed.
+ * The secure-context filtering in selectSources still applies.
+ */
+export function selectHeaderFallbacks(
+  channel: Channel,
+  visibleSources: StreamSource[],
+): StreamSource[] {
+  const visible = new Set(visibleSources)
+  return selectSources(channel, false).filter(
+    (source) => !visible.has(source) && (source.referrer || source.userAgent),
+  )
+}
+
 /** Human-readable reason a source might not play in a browser. */
 export function sourceWarnings(source: StreamSource): string[] {
   const warnings: string[] = []

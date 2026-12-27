@@ -35,6 +35,8 @@ export interface PlayerError {
 
 export interface UseHlsOptions {
   src: string | null
+  /** Reload even when two attempts happen to use the same URL. */
+  attemptKey?: string
   videoRef: React.RefObject<HTMLVideoElement | null>
   autoPlay?: boolean
   /** Play plain audio/video streams (MP3, AAC, …) with the native pipeline instead of hls.js. */
@@ -60,7 +62,7 @@ const HLS_CONFIG: Partial<HlsConfig> = {
   liveMaxLatencyDurationCount: 10,
 }
 
-export function useHls({ src, videoRef, autoPlay = true, preferNative = false, onFatal }: UseHlsOptions) {
+export function useHls({ src, attemptKey, videoRef, autoPlay = true, preferNative = false, onFatal }: UseHlsOptions) {
   const [status, setStatus] = React.useState<PlayerStatus>("idle")
   const [error, setError] = React.useState<PlayerError | null>(null)
   const [levels, setLevels] = React.useState<QualityOption[]>([])
@@ -233,7 +235,10 @@ export function useHls({ src, videoRef, autoPlay = true, preferNative = false, o
 
         if (kind === "network" && recoveryRef.current.network < 2 && hls) {
           recoveryRef.current.network += 1
-          hls.startLoad()
+          // A fatal manifest load is not resumed by startLoad(): without a
+          // MANIFEST_LOADING event there is no request left to resume. Reload
+          // the source so the existing retry limit eventually reaches failover.
+          hls.loadSource(src)
           return
         }
         if (kind === "media" && recoveryRef.current.media < 2 && hls) {
@@ -286,7 +291,7 @@ export function useHls({ src, videoRef, autoPlay = true, preferNative = false, o
         /* ignore */
       }
     }
-  }, [attemptPlay, fail, nonce, preferNative, src, videoRef])
+  }, [attemptKey, attemptPlay, fail, nonce, preferNative, src, videoRef])
 
   /* --- element-level state ------------------------------------------- */
   React.useEffect(() => {

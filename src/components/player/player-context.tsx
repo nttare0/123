@@ -14,7 +14,7 @@ import { useCatalog } from "@/lib/catalog"
 import { isRadio } from "@/lib/collections"
 import type { Channel, StreamSource } from "@/lib/iptv/types"
 import { assessConnection } from "@/lib/network"
-import { selectSources } from "@/lib/playback"
+import { selectHeaderFallbacks, selectSources } from "@/lib/playback"
 import { useLibrary } from "@/stores/library"
 import { useSettings } from "@/stores/settings"
 
@@ -82,6 +82,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const [channelId, setChannelId] = React.useState<string | null>(null)
   const [sourceIndex, setSourceIndex] = React.useState(0)
+  const [useFallbackSources, setUseFallbackSources] = React.useState(false)
   const [queue, setQueue] = React.useState<string[]>([])
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null)
   const [isFullscreen, setIsFullscreen] = React.useState(false)
@@ -98,7 +99,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const channel = channelId ? (getChannel(channelId) ?? null) : null
 
-  const sources = React.useMemo(
+  const standardSources = React.useMemo(
     () => {
       // Recompute when the lazy stream URLs merge into the channel objects.
       void streamsReady
@@ -106,8 +107,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     },
     [channel, settings.hideHeaderOnly, streamsReady],
   )
+  const fallbackSources = React.useMemo(() => {
+    if (!channel || !settings.hideHeaderOnly) return []
+    return selectHeaderFallbacks(channel, standardSources)
+  }, [channel, settings.hideHeaderOnly, standardSources])
+  const sources = useFallbackSources && fallbackSources.length ? fallbackSources : standardSources
   const safeIndex = sources.length ? Math.min(sourceIndex, sources.length - 1) : 0
   const source = sources[safeIndex] ?? null
+  const attemptKey = `${channelId ?? ""}:${useFallbackSources ? "fallback" : "standard"}:${safeIndex}`
 
   const play = React.useCallback(
     (id: string, options?: PlayOptions) => {
@@ -117,6 +124,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       failoverTokenRef.current += 1
       triedRef.current = new Set()
+      setUseFallbackSources(false)
       setChannelId(id)
       setSourceIndex(options?.sourceIndex ?? 0)
       if (options?.queue?.length) setQueue(options.queue)
@@ -132,6 +140,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     videoRef.current?.pause()
     failoverTokenRef.current += 1
     triedRef.current = new Set()
+    setUseFallbackSources(false)
     setChannelId(null)
     setSourceIndex(0)
     setAnchor(null)
@@ -160,11 +169,35 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         return
       }
       if (next === -1) {
+        if (!useFallbackSources && fallbackSources.length) {
+          // The normal list is exhausted. Give header-filtered HTTPS links one
+          // direct-browser chance before declaring the channel unavailable.
+          failoverTokenRef.current += 1
+          triedRef.current = new Set()
+          setUseFallbackSources(true)
+          setSourceIndex(0)
+          toast.info("Standard links failed — trying remaining catalog links", {
+            description: channel.name,
+            duration: 4000,
+          })
+          return
+        }
         giveUp({
           ...reason,
           title: "No working source",
           detail: `Every listed source failed for this channel. ${reason.detail}`,
         })
+        return
+      }
+      if (useFallbackSources) {
+        // These are already last-resort attempts; don't let a rough speed
+        // estimate prevent the remaining direct links from being tried.
+        toast.warning(`Link ${safeIndex + 1} is not working — trying link ${next + 1}`, {
+          description: channel.name,
+          duration: 4000,
+        })
+        track("source_failover", { from: safeIndex + 1, to: next + 1, reason: reason.kind })
+        setSourceIndex(next)
         return
       }
       if (failoverPendingRef.current) return
@@ -192,11 +225,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setSourceIndex(next)
       })
     },
-    [channel, safeIndex, settings.autoFailover, sources],
+    [channel, safeIndex, settings.autoFailover, sources, fallbackSources, useFallbackSources],
   )
 
   const hls = useHls({
     src: source?.url ?? null,
+    attemptKey,
     videoRef,
     autoPlay: settings.autoplay,
     preferNative: Boolean(channel?.categories.includes("radio")),
@@ -242,7 +276,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // an hls.js error — treat a silent source as broken after a grace period.
   React.useEffect(() => {
     startedRef.current = false
-  }, [channelId, source?.url])
+  }, [attemptKey])
 
   React.useEffect(() => {
     if (hls.status === "playing") startedRef.current = true
@@ -268,7 +302,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       })
     }, grace)
     return () => window.clearTimeout(timer)
-  }, [channel, source, hls.status, tryNextSource])
+  }, [attemptKey, channel, source, hls.status, tryNextSource])
 
   /* --- transport ------------------------------------------------------ */
   const togglePlay = React.useCallback(() => {

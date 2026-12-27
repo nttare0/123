@@ -70,13 +70,15 @@ async function probeThroughput(): Promise<number | null> {
       }
     }
   } catch {
-    // An abort after our own cutoff still leaves usable bytes behind.
-    if (bytes === 0) return 0
+    // An abort after our own cutoff still leaves usable bytes behind. With no
+    // bytes there is no measurement: a failed probe must not look like a 0 Mb/s
+    // connection and prevent trying the other mirrors.
+    if (bytes === 0) return null
   } finally {
     window.clearTimeout(hardStop)
   }
   const seconds = (performance.now() - started) / 1000
-  if (seconds <= 0 || bytes === 0) return 0
+  if (seconds <= 0 || bytes === 0) return null
   return (bytes * 8) / 1_000_000 / seconds
 }
 

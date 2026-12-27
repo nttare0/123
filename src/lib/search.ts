@@ -140,12 +140,11 @@ export function isListable(channel: Channel, hideHeaderOnly: boolean): boolean {
   // Runs at render time — must work off srcStats while stream URLs are lazy.
   const src = sourceStats(channel)
   if (!src.count) return false
-  // Radio is an http-heavy medium — list it whenever a clean source exists.
-  if (isRadio(channel)) return src.clean
-  if (hideHeaderOnly && httpsOnly()) return src.cleanHttps
-  if (hideHeaderOnly) return src.clean
-  if (httpsOnly()) return src.hasHttps
-  return true
+  // Match selectSources(): HTTPS pages cannot use HTTP media, including radio.
+  // With header filtering off, any HTTPS source (including a header-dependent
+  // one) is a possible direct-browser attempt.
+  if (httpsOnly()) return hideHeaderOnly ? src.cleanHttps : src.hasHttps
+  return hideHeaderOnly ? src.clean : true
 }
 
 export function filterChannels(index: CatalogIndex, filters: Filters): Channel[] {
