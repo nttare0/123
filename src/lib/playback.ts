@@ -2,15 +2,36 @@ import type { Channel, StreamSource } from "@/lib/iptv/types"
 import { isRadio } from "@/lib/collections"
 import { httpsOnly } from "@/stores/settings"
 
-/** Keep only sources allowed by browser transport and the user's header filter. */
+function isClean(source: StreamSource): boolean {
+  return !source.referrer && !source.userAgent
+}
+
+/** Clean HTTPS first, then other clean links, then header-dependent links. */
+function sourceRank(source: StreamSource): number {
+  const secure = source.url.startsWith("https://")
+  if (isClean(source)) return secure ? 4 : 3
+  return secure ? 2 : 1
+}
+
+/**
+ * Keep only sources allowed by browser transport and the user's header filter.
+ * This is deliberately a view over the catalog: sorting/filtering never mutates
+ * channel.sources, so every original URL remains preserved in the catalog and
+ * available for diagnostics.
+ */
 export function selectSources(channel: Channel, hideHeaderOnly: boolean): StreamSource[] {
-  return channel.sources.filter((source) => {
-    // Radio is an http-heavy medium: list every clean stream and let the
-    // player label insecure ones, same as the TV catalog's warnings.
-    if (httpsOnly() && !isRadio(channel) && !source.url.startsWith("https://")) return false
-    if (hideHeaderOnly && (source.referrer || source.userAgent)) return false
-    return true
-  })
+  const secure = httpsOnly()
+  return channel.sources
+    .map((source, index) => ({ source, index }))
+    .filter(({ source }) => {
+      // Plain HTTP is mixed content on an HTTPS page. Radio needs the same
+      // protection as TV; otherwise its HLS requests can be blocked by CSP.
+      if (secure && !source.url.startsWith("https://")) return false
+      if (hideHeaderOnly && !isClean(source)) return false
+      return true
+    })
+    .sort((a, b) => sourceRank(b.source) - sourceRank(a.source) || a.index - b.index)
+    .map(({ source }) => source)
 }
 
 /** Human-readable reason a source might not play in a browser. */
@@ -22,6 +43,23 @@ export function sourceWarnings(source: StreamSource): string[] {
   if (source.labels?.includes("Geo-blocked")) warnings.push("possibly geo-blocked")
   if (source.labels?.includes("Not 24/7")) warnings.push("not broadcasting 24/7")
   return warnings
+}
+
+/** Explain an empty selection without blaming a working stream. */
+export function unavailableSourceNote(channel: Channel, hideHeaderOnly: boolean): string {
+  if (!channel.sources.length) return "No stream links are available for this channel."
+  const secure = httpsOnly()
+  const hasHttps = channel.sources.some((source) => source.url.startsWith("https://"))
+  const hasCleanHttps = channel.sources.some(
+    (source) => source.url.startsWith("https://") && isClean(source),
+  )
+  if (secure && !hasHttps) {
+    return "No secure browser-playable link is available. The original links are still saved in the catalog."
+  }
+  if (hideHeaderOnly && !hasCleanHttps && channel.sources.some((source) => !isClean(source))) {
+    return "These links need custom request headers, which a browser cannot set."
+  }
+  return "None of this channel's links play in your browser."
 }
 
 /** Which playback type a source uses — shown as a small badge on the player. */
