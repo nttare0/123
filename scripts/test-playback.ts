@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
 import type { Channel } from "../src/lib/iptv/types.ts"
-import { clampPlayerRect, fitPlayerRect } from "../src/lib/player-layout.ts"
+import { documentPlayerRect } from "../src/lib/player-layout.ts"
 const channel = { id: "test", name: "Test", country: "RW", categories: [], languages: [], sources: [
   { url: "https://example.com/live.m3u8", labels: ["Geo-blocked", "Not 24/7"], referrer: false, userAgent: false },
   { url: "http://example.com/live.m3u8", labels: [], referrer: false, userAgent: false },
@@ -52,36 +52,16 @@ assert.deepEqual(selectSources(radio, true).map((source) => source.url), [
   "http://example.com/radio",
 ])
 
-// Theater geometry stays inside the available viewport, including the sticky
-// header and the current player column, without changing its aspect ratio.
-const theaterBounds = { top: 73, left: 16, right: 1344, bottom: 670 }
+// Theater uses document coordinates: scrolling changes the viewport measurement,
+// but the absolute page-slot rectangle remains anchored to the same document box.
+const theaterSlot = { top: 73, left: 16, width: 1330, height: 748.125 }
+assert.deepEqual(documentPlayerRect(theaterSlot, 0, 0), theaterSlot)
 assert.deepEqual(
-  fitPlayerRect({ top: 73, left: 16, width: 1328, height: 747 }, theaterBounds),
-  { top: 73, left: 16, width: 1061.3333333333333, height: 597 },
+  documentPlayerRect({ ...theaterSlot, top: -227 }, 0, 300),
+  theaterSlot,
 )
 assert.deepEqual(
-  fitPlayerRect({ top: 73, left: 16, width: 960, height: 540 }, {
-    top: 73,
-    left: 16,
-    right: 976,
-    bottom: 670,
-  }),
-  { top: 73, left: 16, width: 960, height: 540 },
+  documentPlayerRect({ top: 20, left: 30, width: 640, height: 360 }, 10, 200),
+  { top: 220, left: 40, width: 640, height: 360 },
 )
-assert.deepEqual(
-  fitPlayerRect({ top: -20, left: -30, width: 100, height: 50 }, { top: 10, left: 10, right: 390, bottom: 290 }),
-  { top: 10, left: 10, width: 100, height: 50 },
-)
-assert.deepEqual(
-  fitPlayerRect({ top: 100, left: 100, width: 800, height: 600 }, { top: 0, left: 0, right: 400, bottom: 300 }),
-  { top: 0, left: 0, width: 400, height: 300 },
-)
-assert.deepEqual(
-  fitPlayerRect({ top: 0, left: 0, width: 200, height: 100 }, { top: 10, left: 10, right: 390, bottom: 290 }),
-  { top: 10, left: 10, width: 200, height: 100 },
-)
-assert.deepEqual(
-  clampPlayerRect({ top: -20, left: -30, width: 100, height: 50 }, 400, 300),
-  { top: 0, left: 0, width: 100, height: 50 },
-)
-console.log("Playback filtering: HTTPS, radio safety, source ordering, viewport layout and catalog preservation passed.")
+console.log("Playback filtering: HTTPS, radio safety, source ordering, document layout and catalog preservation passed.")

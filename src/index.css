@@ -230,13 +230,12 @@
 }
 
 /*
- * The video surface is a fixed layer, initially aligned with a placeholder in
- * the page. Theater geometry stays fixed while scrolling and is refitted only
- * for viewport or player-slot changes. Fullscreen puts it in the browser's top
- * layer, so the measured geometry has to be overridden — otherwise the video
- * keeps its window-relative box.
+ * Theater uses document coordinates and scrolls with its page slot. Mini and
+ * phone-fill modes use fixed viewport positioning. Fullscreen puts the surface
+ * in the browser's top layer, so its measured geometry has to be overridden.
  */
 [data-player-stage]:fullscreen {
+  position: fixed !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;

@@ -6,7 +6,7 @@ import { PlayerOverlay } from "@/components/player/player-overlay"
 import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
 import { isRadio } from "@/lib/collections"
 import type { Channel } from "@/lib/iptv/types"
-import { fitPlayerRect, type PlayerRect } from "@/lib/player-layout"
+import { documentPlayerRect, type PlayerRect } from "@/lib/player-layout"
 import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
 
@@ -91,41 +91,23 @@ function clampToViewport(pos: { top: number; left: number }, width: number, heig
   }
 }
 
-/** Measure the theater slot without letting it cover the sticky header. */
+/** Measure the theater slot in document coordinates, not viewport coordinates. */
 function theaterRectFor(anchor: HTMLElement): Rect | null {
   const box = anchor.getBoundingClientRect()
   if (box.width <= 0 || box.height <= 0) return null
-
-  const viewportWidth = window.innerWidth
-  const viewportHeight = window.innerHeight
-  const compact = viewportWidth < 640
-  const padding = compact ? 0 : 16
-  const header = document.querySelector<HTMLElement>("[data-slot='sidebar-inset'] > header")
-  const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0)
-  const top = headerBottom + (compact ? 0 : 16)
-  const viewportRight = Math.max(padding, viewportWidth - padding)
-  const viewportBottom = Math.max(top, viewportHeight - padding)
-
-  // Keep the surface inside the current player column. In particular, opening
-  // the watch-party panel must not leave the old, wider player covering it.
-  const anchorLeft = Math.max(padding, box.left)
-  const anchorRight = Math.min(viewportRight, box.left + box.width)
-  const useAnchorColumn = anchorRight > anchorLeft
-  const left = useAnchorColumn ? anchorLeft : padding
-  const right = useAnchorColumn ? anchorRight : viewportRight
-
-  return fitPlayerRect(
+  return documentPlayerRect(
     { top: box.top, left: box.left, width: box.width, height: box.height },
-    { top, left, right, bottom: viewportBottom },
+    window.scrollX,
+    window.scrollY,
   )
 }
 
 /**
  * The one and only <video> element.
  *
- * It lives in a fixed layer that morphs between three shapes:
- *   theater — a fixed viewport surface, initially aligned with the page slot
- *   mini    — a floating dock, so navigating away never interrupts playback
+ * It lives in one layer that morphs between three shapes:
+ *   theater — an absolute page-slot surface that scrolls with the document
+ *   mini    — a fixed floating dock, so navigating away never interrupts playback
  *   hidden  — parked off-screen (kept mounted so the media pipeline survives)
  *
  * Because the element is never re-parented, playback continues across route
@@ -146,7 +128,6 @@ export function VideoStage() {
   statusRef.current = status
   const effectiveRef = React.useRef(effective)
   effectiveRef.current = effective
-  const theaterRectRef = React.useRef<Rect | null>(null)
 
   /** The viewer's parked position (null = default dock). Mirrors the settings store. */
   const miniPosRef = React.useRef<{ top: number; left: number } | null>(
@@ -155,7 +136,6 @@ export function VideoStage() {
   const dragRef = React.useRef<{ id: number; dx: number; dy: number } | null>(null)
 
   React.useLayoutEffect(() => {
-    theaterRectRef.current = null
     if (!channel) {
       setEffective("hidden")
       return
@@ -178,7 +158,6 @@ export function VideoStage() {
       const landscape = window.matchMedia("(orientation: landscape)").matches
       const watching = statusRef.current === "playing" || statusRef.current === "loading"
       if (mode === "theater" && coarse && landscape && watching && !radio) {
-        theaterRectRef.current = null
         setEffective("theater")
         setFill(true)
         setRect({ top: 0, left: 0, width: window.innerWidth, height: window.innerHeight })
@@ -187,30 +166,16 @@ export function VideoStage() {
       setFill(false)
 
       if (mode === "theater" && anchor?.isConnected) {
-        const box = anchor.getBoundingClientRect()
-        const visible =
-          box.width > 200 &&
-          box.height > 0 &&
-          box.bottom > 160 &&
-          box.top < window.innerHeight - 80 &&
-          box.right > 0 &&
-          box.left < window.innerWidth
-
-        // Scrolling never calls apply while theater is active. A slot resize
-        // (party panel, sidebar, or viewport) does, and must measure the new
-        // column rather than clamping the old rectangle.
-        if (theaterRectRef.current || visible) {
-          const next = theaterRectFor(anchor)
-          if (next && next.width > 0 && next.height > 0) {
-            theaterRectRef.current = next
-            setEffective("theater")
-            setRect(next)
-            return
-          }
+        // Absolute positioning uses document coordinates, so the theater
+        // scrolls with its slot instead of floating over the page.
+        const next = theaterRectFor(anchor)
+        if (next && next.width > 0 && next.height > 0) {
+          setEffective("theater")
+          setRect(next)
+          return
         }
       }
 
-      theaterRectRef.current = null
       setEffective("mini")
       const base = dockRect(radio)
       const custom = miniPosRef.current
@@ -372,10 +337,15 @@ export function VideoStage() {
       onPointerEnter={() => setHovering(true)}
       onPointerLeave={() => setHovering(false)}
       className={cn(
-        "fixed z-30 overflow-hidden bg-black text-white shadow-black/40 select-none",
+        "overflow-hidden bg-black text-white shadow-black/40 select-none",
+        fill
+          ? "fixed z-40"
+          : effective === "theater"
+            ? "absolute z-0"
+            : "fixed z-30",
         effective === "hidden" && "pointer-events-none opacity-0",
         effective === "theater" && !fill && "rounded-xl ring-1 ring-border/60 shadow-2xl",
-        fill && "z-40 rounded-none shadow-none",
+        fill && "rounded-none shadow-none",
         effective === "mini" &&
           "rounded-xl ring-1 ring-border/70 shadow-2xl touch-none cursor-grab transition-[top,left,width,height,opacity] duration-300 ease-out motion-reduce:transition-none",
         dragging && "cursor-grabbing transition-none",
