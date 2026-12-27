@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { selectSources } from "../src/lib/playback.ts"
+import { selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
 import type { Channel } from "../src/lib/iptv/types.ts"
 const channel = { id: "test", name: "Test", country: "RW", categories: [], languages: [], sources: [
   { url: "https://example.com/live.m3u8", labels: ["Geo-blocked", "Not 24/7"], referrer: false, userAgent: false },
@@ -12,4 +12,42 @@ assert.equal(selectSources(channel, false).length, 2)
 assert.equal(selectSources({ ...channel, sources: [channel.sources[1]] }, true).length, 0)
 Object.defineProperty(globalThis, "window", { value: { isSecureContext: false }, configurable: true })
 assert.equal(selectSources(channel, true).length, 2)
-console.log("Playback filtering: HTTPS, header settings, geo/part-time sources, no insecure fallback passed.")
+
+// Radio uses the same secure-browser rules as TV, while its catalog entry and
+// original source array remain untouched.
+const radio = {
+  ...channel,
+  id: "radio-test",
+  categories: ["radio"],
+  sources: [
+    { url: "http://example.com/radio", labels: [] },
+    { url: "https://example.com/radio", labels: [] },
+    { url: "https://example.com/radio-header", referrer: true, labels: [] },
+  ],
+} as Channel
+const originalRadioUrls = radio.sources.map((source) => source.url)
+Object.defineProperty(globalThis, "window", { value: { isSecureContext: true }, configurable: true })
+assert.deepEqual(selectSources(radio, true).map((source) => source.url), ["https://example.com/radio"])
+assert.deepEqual(selectSources(radio, false).map((source) => source.url), [
+  "https://example.com/radio",
+  "https://example.com/radio-header",
+])
+assert.deepEqual(radio.sources.map((source) => source.url), originalRadioUrls)
+
+const httpOnlyRadio = { ...radio, sources: [{ url: "http://example.com/radio-only", labels: [] }] } as Channel
+assert.equal(selectSources(httpOnlyRadio, true).length, 0)
+assert.match(unavailableSourceNote(httpOnlyRadio, true), /No secure browser-playable link/)
+assert.ok(sourceWarnings(httpOnlyRadio.sources[0]).includes("insecure (http)"))
+
+const headerOnly = {
+  ...channel,
+  sources: [{ url: "https://example.com/header-only", referrer: true, labels: [] }],
+} as Channel
+assert.match(unavailableSourceNote(headerOnly, true), /custom request headers/)
+
+Object.defineProperty(globalThis, "window", { value: { isSecureContext: false }, configurable: true })
+assert.deepEqual(selectSources(radio, true).map((source) => source.url), [
+  "https://example.com/radio",
+  "http://example.com/radio",
+])
+console.log("Playback filtering: HTTPS, radio safety, source ordering, header settings and catalog preservation passed.")

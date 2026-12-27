@@ -11,12 +11,12 @@ import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useCatalog } from "@/lib/catalog"
 import { categoryName, countryInfo, isPlayable, isRadio } from "@/lib/collections"
 import { qualityLabel } from "@/lib/format"
-import { sourceWarnings } from "@/lib/playback"
+import { sourceWarnings, unavailableSourceNote } from "@/lib/playback"
 import type { Channel } from "@/lib/iptv/types"
 import { popularity } from "@/lib/search"
 import { cn } from "@/lib/utils"
 import { useLibrary } from "@/stores/library"
-import { useSettings } from "@/stores/settings"
+import { httpsOnly, useSettings } from "@/stores/settings"
 
 export function WatchPage() {
   const { channelId } = useParams<{ channelId: string }>()
@@ -109,6 +109,11 @@ export function WatchPage() {
   })
   const activeSource = player.sources[player.sourceIndex] ?? null
   const activeWarnings = activeSource ? sourceWarnings(activeSource) : []
+  const canShowHeaderOnly = channel.sources.some(
+    (source) =>
+      (source.referrer || source.userAgent) &&
+      (!httpsOnly() || source.url.startsWith("https://")),
+  )
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
@@ -212,16 +217,18 @@ export function WatchPage() {
         ) : null}
 
         {player.sources.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            None of this channel's links play in your browser.{" "}
-            <button
-              type="button"
-              className="underline underline-offset-4 hover:text-foreground"
-              onClick={() => setSettings({ hideHeaderOnly: false })}
-            >
-              Show header-only streams
-            </button>
-          </p>
+          <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+            <p>{unavailableSourceNote(channel, settings.hideHeaderOnly)}</p>
+            {settings.hideHeaderOnly && canShowHeaderOnly ? (
+              <button
+                type="button"
+                className="underline underline-offset-4 hover:text-foreground"
+                onClick={() => setSettings({ hideHeaderOnly: false })}
+              >
+                Show header-only streams
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {related.length ? (
