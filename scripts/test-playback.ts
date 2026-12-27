@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
 import type { Channel } from "../src/lib/iptv/types.ts"
+import { documentPlayerRect } from "../src/lib/player-layout.ts"
 const channel = { id: "test", name: "Test", country: "RW", categories: [], languages: [], sources: [
   { url: "https://example.com/live.m3u8", labels: ["Geo-blocked", "Not 24/7"], referrer: false, userAgent: false },
   { url: "http://example.com/live.m3u8", labels: [], referrer: false, userAgent: false },
@@ -50,4 +51,17 @@ assert.deepEqual(selectSources(radio, true).map((source) => source.url), [
   "https://example.com/radio",
   "http://example.com/radio",
 ])
-console.log("Playback filtering: HTTPS, radio safety, source ordering, header settings and catalog preservation passed.")
+
+// Theater uses document coordinates: scrolling changes the viewport measurement,
+// but the absolute page-slot rectangle remains anchored to the same document box.
+const theaterSlot = { top: 73, left: 16, width: 1330, height: 748.125 }
+assert.deepEqual(documentPlayerRect(theaterSlot, 0, 0), theaterSlot)
+assert.deepEqual(
+  documentPlayerRect({ ...theaterSlot, top: -227 }, 0, 300),
+  theaterSlot,
+)
+assert.deepEqual(
+  documentPlayerRect({ top: 20, left: 30, width: 640, height: 360 }, 10, 200),
+  { top: 220, left: 40, width: 640, height: 360 },
+)
+console.log("Playback filtering: HTTPS, radio safety, source ordering, document layout and catalog preservation passed.")

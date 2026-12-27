@@ -6,6 +6,7 @@ import { PlayerOverlay } from "@/components/player/player-overlay"
 import { monogram, hueFromString, shrunkLogo } from "@/lib/format"
 import { isRadio } from "@/lib/collections"
 import type { Channel } from "@/lib/iptv/types"
+import { documentPlayerRect, type PlayerRect } from "@/lib/player-layout"
 import { useSettings } from "@/stores/settings"
 import { cn } from "@/lib/utils"
 
@@ -67,12 +68,7 @@ function RadioFace({ channel }: { channel: Channel }) {
   )
 }
 
-interface Rect {
-  top: number
-  left: number
-  width: number
-  height: number
-}
+type Rect = PlayerRect
 
 /** Keep at least this much of the mini player on-screen while dragging. */
 const EDGE_PAD = 8
@@ -95,12 +91,23 @@ function clampToViewport(pos: { top: number; left: number }, width: number, heig
   }
 }
 
+/** Measure the theater slot in document coordinates, not viewport coordinates. */
+function theaterRectFor(anchor: HTMLElement): Rect | null {
+  const box = anchor.getBoundingClientRect()
+  if (box.width <= 0 || box.height <= 0) return null
+  return documentPlayerRect(
+    { top: box.top, left: box.left, width: box.width, height: box.height },
+    window.scrollX,
+    window.scrollY,
+  )
+}
+
 /**
  * The one and only <video> element.
  *
- * It lives in a fixed layer that morphs between three shapes:
- *   theater — exactly on top of the placeholder the watch page reserves
- *   mini    — a floating dock, so navigating away never interrupts playback
+ * It lives in one layer that morphs between three shapes:
+ *   theater — an absolute page-slot surface that scrolls with the document
+ *   mini    — a fixed floating dock, so navigating away never interrupts playback
  *   hidden  — parked off-screen (kept mounted so the media pipeline survives)
  *
  * Because the element is never re-parented, playback continues across route
@@ -119,6 +126,8 @@ export function VideoStage() {
   const [fill, setFill] = React.useState(false)
   const statusRef = React.useRef(status)
   statusRef.current = status
+  const effectiveRef = React.useRef(effective)
+  effectiveRef.current = effective
 
   /** The viewer's parked position (null = default dock). Mirrors the settings store. */
   const miniPosRef = React.useRef<{ top: number; left: number } | null>(
@@ -157,12 +166,12 @@ export function VideoStage() {
       setFill(false)
 
       if (mode === "theater" && anchor?.isConnected) {
-        const box = anchor.getBoundingClientRect()
-        const visible =
-          box.width > 200 && box.bottom > 160 && box.top < window.innerHeight - 80
-        if (visible) {
+        // Absolute positioning uses document coordinates, so the theater
+        // scrolls with its slot instead of floating over the page.
+        const next = theaterRectFor(anchor)
+        if (next && next.width > 0 && next.height > 0) {
           setEffective("theater")
-          setRect({ top: box.top, left: box.left, width: box.width, height: box.height })
+          setRect(next)
           return
         }
       }
@@ -174,23 +183,29 @@ export function VideoStage() {
     }
 
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(apply)
+      if (frame) return
+      frame = requestAnimationFrame(apply)
     }
+    const onScroll = () => {
+      // Do not follow the page slot while the theater surface is open.
+      if (effectiveRef.current === "theater") return
+      schedule()
+    }
+    const onViewportChange = () => schedule()
 
     apply()
-    window.addEventListener("scroll", schedule, { passive: true })
-    window.addEventListener("resize", schedule)
-    window.addEventListener("orientationchange", schedule)
-    const observer = new ResizeObserver(schedule)
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onViewportChange)
+    window.addEventListener("orientationchange", onViewportChange)
+    const observer = new ResizeObserver(onViewportChange)
     if (anchor?.isConnected) observer.observe(anchor)
-    observer.observe(document.documentElement)
 
     return () => {
       disposed = true
       cancelAnimationFrame(frame)
-      window.removeEventListener("scroll", schedule)
-      window.removeEventListener("resize", schedule)
-      window.removeEventListener("orientationchange", schedule)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onViewportChange)
+      window.removeEventListener("orientationchange", onViewportChange)
       observer.disconnect()
     }
   }, [anchor, channel, mode])
@@ -322,10 +337,15 @@ export function VideoStage() {
       onPointerEnter={() => setHovering(true)}
       onPointerLeave={() => setHovering(false)}
       className={cn(
-        "fixed z-30 overflow-hidden bg-black text-white shadow-black/40 select-none",
+        "overflow-hidden bg-black text-white shadow-black/40 select-none",
+        fill
+          ? "fixed z-40"
+          : effective === "theater"
+            ? "absolute z-0"
+            : "fixed z-30",
         effective === "hidden" && "pointer-events-none opacity-0",
         effective === "theater" && !fill && "rounded-xl ring-1 ring-border/60 shadow-2xl",
-        fill && "z-40 rounded-none shadow-none",
+        fill && "rounded-none shadow-none",
         effective === "mini" &&
           "rounded-xl ring-1 ring-border/70 shadow-2xl touch-none cursor-grab transition-[top,left,width,height,opacity] duration-300 ease-out motion-reduce:transition-none",
         dragging && "cursor-grabbing transition-none",
