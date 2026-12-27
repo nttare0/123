@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
-import { selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
+import { selectHeaderFallbacks, selectSources, sourceWarnings, unavailableSourceNote } from "../src/lib/playback.ts"
 import type { Channel } from "../src/lib/iptv/types.ts"
 import { documentPlayerRect } from "../src/lib/player-layout.ts"
+import { assessConnection } from "../src/lib/network.ts"
 const channel = { id: "test", name: "Test", country: "RW", categories: [], languages: [], sources: [
   { url: "https://example.com/live.m3u8", labels: ["Geo-blocked", "Not 24/7"], referrer: false, userAgent: false },
   { url: "http://example.com/live.m3u8", labels: [], referrer: false, userAgent: false },
@@ -10,9 +11,25 @@ const channel = { id: "test", name: "Test", country: "RW", categories: [], langu
 Object.defineProperty(globalThis, "window", { value: { isSecureContext: true }, configurable: true })
 assert.equal(selectSources(channel, true).length, 1)
 assert.equal(selectSources(channel, false).length, 2)
+assert.deepEqual(
+  selectHeaderFallbacks(channel, selectSources(channel, true)).map((source) => source.url),
+  ["https://example.com/headers.m3u8"],
+)
+const mixedHeaderChannel = {
+  ...channel,
+  sources: [...channel.sources, { url: "http://example.com/header-http.m3u8", referrer: true }],
+} as Channel
+assert.deepEqual(
+  selectHeaderFallbacks(mixedHeaderChannel, selectSources(mixedHeaderChannel, true)).map((source) => source.url),
+  ["https://example.com/headers.m3u8"],
+)
 assert.equal(selectSources({ ...channel, sources: [channel.sources[1]] }, true).length, 0)
 Object.defineProperty(globalThis, "window", { value: { isSecureContext: false }, configurable: true })
 assert.equal(selectSources(channel, true).length, 2)
+assert.deepEqual(
+  selectHeaderFallbacks(channel, selectSources(channel, true)).map((source) => source.url),
+  ["https://example.com/headers.m3u8"],
+)
 
 // Radio uses the same secure-browser rules as TV, while its catalog entry and
 // original source array remain untouched.
@@ -64,4 +81,22 @@ assert.deepEqual(
   documentPlayerRect({ top: 20, left: 30, width: 640, height: 360 }, 10, 200),
   { top: 220, left: 40, width: 640, height: 360 },
 )
-console.log("Playback filtering: HTTPS, radio safety, source ordering, document layout and catalog preservation passed.")
+// A failed throughput probe is inconclusive, not evidence of a 0 Mb/s link.
+// In particular, it must not classify the connection as poor and suppress
+// automatic source failover.
+Object.defineProperty(globalThis, "window", {
+  value: { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout },
+  configurable: true,
+})
+Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true })
+const originalFetch = globalThis.fetch
+globalThis.fetch = (async () => {
+  throw new Error("probe aborted")
+}) as typeof fetch
+try {
+  assert.deepEqual(await assessConnection(), { quality: "unknown", mbps: null })
+} finally {
+  globalThis.fetch = originalFetch
+}
+
+console.log("Playback filtering, connection-probe fallback, source ordering, document layout and catalog preservation passed.")
