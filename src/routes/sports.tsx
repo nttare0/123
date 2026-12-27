@@ -1,9 +1,11 @@
 import * as React from "react"
-import { ChevronLeft, ChevronRight, ExternalLink, RefreshCw, Trophy } from "lucide-react"
+import { ChevronLeft, ChevronRight, ExternalLink, Play, RefreshCw, Trophy } from "lucide-react"
 import { Link } from "react-router-dom"
 
+import { HighlightPlayer } from "@/components/sports/highlight-player"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   dayKey,
@@ -33,7 +35,15 @@ function dayLabel(day: string, style: "long" | "short" = "long"): string {
     : { weekday: "short", month: "short", day: "numeric" })
 }
 
-function EventRow({ event }: { event: SportsEvent }) {
+function EventRow({
+  event,
+  onHighlight,
+  highlightOpen,
+}: {
+  event: SportsEvent
+  onHighlight: (event: SportsEvent) => void
+  highlightOpen: boolean
+}) {
   const finished = event.homeScore !== null
   return (
     <li className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
@@ -54,6 +64,7 @@ function EventRow({ event }: { event: SportsEvent }) {
         to={`/browse?q=${encodeURIComponent(event.league || event.sport)}`}
         className="min-w-0 flex-1 hover:text-primary"
         title={`Search channels for ${event.league || event.sport}`}
+        data-tv-item=""
       >
         <span className="flex items-center gap-2">
           {event.leagueBadge ? (
@@ -73,16 +84,20 @@ function EventRow({ event }: { event: SportsEvent }) {
       </Link>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        {event.status === "NS" || !event.status ? <Badge variant="outline" className="text-[0.625rem]">Upcoming</Badge> : null}
+        {event.status === "NS" || (!event.status && event.startTs !== null) ? (
+          <Badge variant="outline" className="text-[0.625rem]">Upcoming</Badge>
+        ) : null}
         {event.video ? (
-          <a
-            href={event.video}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[0.6875rem] text-muted-foreground transition-colors hover:text-foreground"
+          <button
+            type="button"
+            onClick={() => onHighlight(event)}
+            aria-expanded={highlightOpen}
+            aria-label={`Watch highlights for ${event.title}`}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[0.6875rem] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-tv-item=""
           >
-            Highlights <ExternalLink className="size-3" />
-          </a>
+            <Play className="size-3" /> Highlights
+          </button>
         ) : null}
       </div>
     </li>
@@ -90,13 +105,14 @@ function EventRow({ event }: { event: SportsEvent }) {
 }
 
 /** Compact row for week columns. */
-function WeekEventRow({ event }: { event: SportsEvent }) {
+function WeekEventRow({ event, onHighlight }: { event: SportsEvent; onHighlight: (event: SportsEvent) => void }) {
   return (
-    <li>
+    <li className="flex items-center gap-1">
       <Link
         to={`/browse?q=${encodeURIComponent(event.league || event.sport)}`}
-        className="flex items-baseline gap-2 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-sidebar-accent/60"
+        className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-sidebar-accent/60"
         title={`${event.title} — ${event.league}`}
+        data-tv-item=""
       >
         <span className="w-10 shrink-0 tabular-nums text-muted-foreground">
           {event.homeScore !== null ? `${event.homeScore}–${event.awayScore}` : formatKickoff(event.startTs)}
@@ -106,26 +122,41 @@ function WeekEventRow({ event }: { event: SportsEvent }) {
           <span className="block truncate text-[0.625rem] text-muted-foreground">{event.league || event.sport}</span>
         </span>
       </Link>
+      {event.video ? (
+        <button
+          type="button"
+          onClick={() => onHighlight(event)}
+          className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`Watch highlights for ${event.title}`}
+          data-tv-item=""
+        >
+          <Play className="size-3" />
+        </button>
+      ) : null}
     </li>
   )
 }
 
 export function SportsPage() {
   const today = dayKey(new Date())
-  const [view, setView] = React.useState<"day" | "week">("day")
+  const [view, setView] = React.useState<"day" | "all" | "week">("day")
   const [day, setDay] = React.useState(today)
   const [weekAnchor, setWeekAnchor] = React.useState(today)
   const [sportFilter, setSportFilter] = React.useState("")
+  const [query, setQuery] = React.useState("")
+  const [highlightEvent, setHighlightEvent] = React.useState<SportsEvent | null>(null)
   const [dayState, setDayState] = React.useState<DayState>(EMPTY_DAY)
   const [weekState, setWeekState] = React.useState<Record<string, DayState>>({})
   const genRef = React.useRef(0)
 
-  /* --- day view: quick preview first, then the full multi-sport merge --- */
+  /* --- day and all-matches views share the full multi-sport merge --- */
   React.useEffect(() => {
-    if (view !== "day") return
+    if (view === "week") return
     const gen = ++genRef.current
     setDayState(EMPTY_DAY)
     setSportFilter("")
+    setQuery("")
+    setHighlightEvent(null)
     void fetchDayPreview(day).then((res) => {
       if (genRef.current !== gen) return
       setDayState((s) => (s.events ? s : { ...s, preview: res.events, loading: true, failed: res.failed && s.events === null }))
@@ -164,7 +195,10 @@ export function SportsPage() {
 
   const dayEvents = (dayState.events ?? dayState.preview) as SportsEvent[]
   const sportsPresent = [...new Set(dayEvents.map((e) => e.sport).filter(Boolean))].sort()
-  const filteredEvents = sportFilter ? dayEvents.filter((e) => e.sport === sportFilter) : dayEvents
+  const searchEvents = view === "all" && query.trim()
+    ? dayEvents.filter((event) => `${event.title} ${event.league} ${event.sport}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : dayEvents
+  const filteredEvents = sportFilter ? searchEvents.filter((e) => e.sport === sportFilter) : searchEvents
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
@@ -174,23 +208,29 @@ export function SportsPage() {
             <Trophy className="size-5 text-primary" /> Sports
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {view === "day" ? dayLabel(day) : `${dayLabel(weekStart, "short")} – ${dayLabel(weekEnd, "short")}`}
+            {view === "week"
+              ? `${dayLabel(weekStart, "short")} – ${dayLabel(weekEnd, "short")}`
+              : view === "all"
+                ? `All matches · ${dayLabel(day)}`
+                : dayLabel(day)}
           </p>
         </div>
 
         <div className="flex items-center gap-1.5">
           <div className="flex rounded-lg border border-border/70 p-0.5">
-            {(["day", "week"] as const).map((v) => (
+            {(["day", "all", "week"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setView(v)}
+                aria-pressed={view === v}
+                data-tv-item=""
                 className={cn(
-                  "rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors",
+                  "rounded-md px-3 py-1 text-xs font-medium transition-colors",
                   view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {v}
+                {v === "all" ? "All matches" : v}
               </button>
             ))}
           </div>
@@ -199,15 +239,17 @@ export function SportsPage() {
             variant="outline"
             size="icon"
             className="size-8"
-            aria-label={view === "day" ? "Previous day" : "Previous week"}
-            onClick={() => (view === "day" ? setDay(shiftDay(day, -1)) : setWeekAnchor(shiftDay(weekStart, -7)))}
+            aria-label={view === "week" ? "Previous week" : "Previous day"}
+            data-tv-item=""
+            onClick={() => (view === "week" ? setWeekAnchor(shiftDay(weekStart, -7)) : setDay(shiftDay(day, -1)))}
           >
             <ChevronLeft className="size-4" />
           </Button>
           <Button
-            variant={day === today && (view === "day" || weekAnchor === today) ? "default" : "outline"}
+            variant={(view === "week" ? weekAnchor === today : day === today) ? "default" : "outline"}
             size="sm"
-            disabled={day === today && (view === "day" || weekAnchor === today)}
+            disabled={view === "week" ? weekAnchor === today : day === today}
+            data-tv-item=""
             onClick={() => {
               setDay(today)
               setWeekAnchor(today)
@@ -219,16 +261,32 @@ export function SportsPage() {
             variant="outline"
             size="icon"
             className="size-8"
-            aria-label={view === "day" ? "Next day" : "Next week"}
-            onClick={() => (view === "day" ? setDay(shiftDay(day, 1)) : setWeekAnchor(shiftDay(weekStart, 7)))}
+            aria-label={view === "week" ? "Next week" : "Next day"}
+            data-tv-item=""
+            onClick={() => (view === "week" ? setWeekAnchor(shiftDay(weekStart, 7)) : setDay(shiftDay(day, 1)))}
           >
             <ChevronRight className="size-4" />
           </Button>
         </div>
       </header>
 
-      {view === "day" ? (
+      {view !== "week" ? (
         <section className="mt-6" aria-busy={dayState.loading}>
+          {view === "all" ? (
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search all matches by team, league or sport"
+                aria-label="Search all matches"
+                className="h-9 max-w-md"
+                data-tv-item=""
+              />
+              <span className="text-xs text-muted-foreground">
+                {filteredEvents.length} {filteredEvents.length === 1 ? "match" : "matches"}
+              </span>
+            </div>
+          ) : null}
           {sportsPresent.length > 1 ? (
             <div className="mb-4 flex flex-wrap gap-1.5">
               {[{ sport: "", label: `All sports` }, ...sportsPresent.map((s) => ({ sport: s, label: s }))].map((chip) => (
@@ -236,6 +294,8 @@ export function SportsPage() {
                   key={chip.sport || "all"}
                   type="button"
                   onClick={() => setSportFilter(chip.sport)}
+                  aria-pressed={sportFilter === chip.sport}
+                  data-tv-item=""
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                     sportFilter === chip.sport
@@ -258,21 +318,28 @@ export function SportsPage() {
           ) : dayState.failed && filteredEvents.length === 0 ? (
             <div className="rounded-xl border border-border/60 px-4 py-8 text-center">
               <p className="text-sm text-muted-foreground">Couldn't load the schedule for this day.</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => void fetchDayEvents(day, true).then((res) => setDayState({ preview: res.events, events: res.events, loading: false, failed: res.failed && res.events.length === 0 }))}>
+              <Button variant="outline" size="sm" className="mt-3" data-tv-item="" onClick={() => void fetchDayEvents(day, true).then((res) => setDayState({ preview: res.events, events: res.events, loading: false, failed: res.failed && res.events.length === 0 }))}>
                 <RefreshCw className="size-3.5" /> Try again
               </Button>
             </div>
           ) : filteredEvents.length === 0 ? (
             <div className="rounded-xl border border-border/60 px-4 py-8 text-center">
-              <p className="text-sm text-muted-foreground">No big events scheduled this day.</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => setDay(shiftDay(day, 1))}>
+              <p className="text-sm text-muted-foreground">
+                {view === "all" && query ? "No matches found for your search." : "No matches scheduled this day."}
+              </p>
+              <Button variant="outline" size="sm" className="mt-3" data-tv-item="" onClick={() => setDay(shiftDay(day, 1))}>
                 Check the next day
               </Button>
             </div>
           ) : (
             <ul className="space-y-2">
               {filteredEvents.map((event) => (
-                <EventRow key={event.id} event={event} />
+                <EventRow
+                  key={event.id}
+                  event={event}
+                  onHighlight={setHighlightEvent}
+                  highlightOpen={highlightEvent?.id === event.id}
+                />
               ))}
             </ul>
           )}
@@ -293,6 +360,7 @@ export function SportsPage() {
                 <div key={d} className={cn("rounded-xl border border-border/60 bg-card/40 p-2.5", d === today && "border-primary/50")}>
                   <button
                     type="button"
+                    data-tv-item=""
                     onClick={() => {
                       setDay(d)
                       setView("day")
@@ -312,12 +380,9 @@ export function SportsPage() {
                     <p className="px-1 py-1 text-[0.6875rem] text-muted-foreground">No events</p>
                   ) : (
                     <ul className="space-y-0.5">
-                      {events.slice(0, 10).map((event) => (
-                        <WeekEventRow key={event.id} event={event} />
+                      {events.map((event) => (
+                        <WeekEventRow key={event.id} event={event} onHighlight={setHighlightEvent} />
                       ))}
-                      {events.length > 10 ? (
-                        <li className="px-1.5 pt-1 text-[0.625rem] text-muted-foreground">+{events.length - 10} more</li>
-                      ) : null}
                     </ul>
                   )}
                 </div>
@@ -334,7 +399,7 @@ export function SportsPage() {
           rel="noreferrer noopener"
           className="inline-flex items-center gap-1 hover:text-foreground"
         >
-          Schedule data: TheSportsDB <ExternalLink className="size-3" />
+          Schedule data <ExternalLink className="size-3" />
         </a>
         <a
           href="https://www.api-football.com/news/post/how-ratelimit-works"
@@ -342,13 +407,13 @@ export function SportsPage() {
           rel="noreferrer noopener"
           className="inline-flex items-center gap-1 hover:text-foreground"
         >
-          Football data: API-Football <ExternalLink className="size-3" />
+          Results data <ExternalLink className="size-3" />
         </a>
         <span className="ml-auto max-w-md text-right">
-          Times in your local timezone. Schedules show a limited selection per sport and day;
-          week view covers the major sports first — click a day for the full list.
+          Times in your local timezone. Highlights play here, without leaving Vunta.
         </span>
       </footer>
+      <HighlightPlayer event={highlightEvent} onClose={() => setHighlightEvent(null)} />
     </div>
   )
 }

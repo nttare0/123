@@ -4,7 +4,8 @@
  */
 import assert from "node:assert/strict"
 
-import { dayKey, formatKickoff, mergeSportEvents, parseEvent, shiftDay, weekDays, type SportsEvent } from "../src/lib/sports"
+import { getHighlightPlayerSource } from "../src/lib/highlight"
+import { dayKey, formatKickoff, mergeSportEvents, parseEvent, parseHighlight, shiftDay, weekDays, type SportsEvent } from "../src/lib/sports"
 
 const REAL_EVENT = {
   idEvent: "2475511",
@@ -41,6 +42,34 @@ function main() {
   // strTime is UTC per TheSportsDB docs → 14:30 UTC on 2026-11-15
   assert.equal(e?.startTs, Date.parse("2026-11-15T14:30:00Z"))
   assert.equal(e?.video, "https://www.youtube.com/watch?v=u9ggzabBnEo")
+
+  // highlight-only rows keep their identity and can be merged with schedule rows
+  const highlight = parseHighlight({
+    idEvent: "2360241",
+    strEvent: "Championship Final Round",
+    strSport: "Golf",
+    strLeague: "European Tour",
+    strVideo: "https://www.youtube.com/watch?v=2eLuUlgbshg",
+  })
+  assert.equal(highlight?.id, "2360241")
+  assert.equal(highlight?.video, "https://www.youtube.com/watch?v=2eLuUlgbshg")
+  assert.equal(parseHighlight({ idEvent: "1", strEvent: "" }), null)
+
+  // highlights open as safe in-page players, never as arbitrary iframes
+  assert.deepEqual(getHighlightPlayerSource(e?.video), {
+    kind: "iframe",
+    src: "https://www.youtube-nocookie.com/embed/u9ggzabBnEo?autoplay=1&rel=0",
+  })
+  assert.deepEqual(getHighlightPlayerSource("https://vimeo.com/123456789"), {
+    kind: "iframe",
+    src: "https://player.vimeo.com/video/123456789?autoplay=1",
+  })
+  assert.deepEqual(getHighlightPlayerSource("https://cdn.example.com/highlight.mp4"), {
+    kind: "video",
+    src: "https://cdn.example.com/highlight.mp4",
+  })
+  assert.equal(getHighlightPlayerSource("https://example.com/watch?v=123456"), null)
+  assert.equal(getHighlightPlayerSource("javascript:alert(1)"), null)
 
   // upcoming event: no scores yet
   const upcoming = parseEvent({ ...REAL_EVENT, intHomeScore: null, intAwayScore: null, strStatus: "NS" })
@@ -84,6 +113,12 @@ function main() {
   ])
   assert.deepEqual(merged.map((e) => e.id), ["b", "d", "a", "c"]) // 100, 200, 300, null
   assert.equal(merged.filter((e) => e.id === "b").length, 1)
+  const withHighlight = mergeSportEvents([
+    [mk("a", 300, "Soccer")],
+    [{ ...mk("a", 300, "Soccer"), video: "https://www.youtube.com/watch?v=u9ggzabBnEo" }],
+  ])
+  assert.equal(withHighlight.length, 1)
+  assert.equal(withHighlight[0]?.video, "https://www.youtube.com/watch?v=u9ggzabBnEo")
 
   // kickoff formatting: always HH:MM-ish or the em dash fallback
   assert.equal(formatKickoff(null), "—")

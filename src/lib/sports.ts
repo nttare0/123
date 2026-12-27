@@ -38,6 +38,8 @@ interface DayCache {
   preview: SportsEvent[]
   /** which sports the merged list covers; null = the full SPORT_FILTERS set */
   sports: string[] | null
+  /** whether the highlight feed has been merged into this cached list */
+  highlightsFetched?: boolean
 }
 
 interface CacheShape {
@@ -148,7 +150,14 @@ export function mergeSportEvents(lists: SportsEvent[][]): SportsEvent[] {
   const byId = new Map<string, SportsEvent>()
   for (const list of lists) {
     for (const event of list) {
-      if (!byId.has(event.id)) byId.set(event.id, event)
+      const existing = byId.get(event.id)
+      if (!existing) {
+        byId.set(event.id, event)
+      } else if (!existing.video && event.video) {
+        // A schedule row and a highlight row can describe the same match.
+        // Keep the schedule details and fill in the playable video.
+        byId.set(event.id, { ...existing, video: event.video })
+      }
     }
   }
   return [...byId.values()].sort((a, b) => (a.startTs ?? Infinity) - (b.startTs ?? Infinity))
@@ -185,6 +194,31 @@ export function parseEvent(raw: Record<string, unknown>): SportsEvent | null {
     status: String(raw.strStatus ?? ""),
     homeScore: score(raw.intHomeScore),
     awayScore: score(raw.intAwayScore),
+    video: (raw.strVideo as string | null) || null,
+  }
+}
+
+/**
+ * The highlights feed has a smaller shape than the schedule feed. Keep the
+ * match identity and video, while leaving unknown schedule fields empty so
+ * it can be merged with a normal event by id.
+ */
+export function parseHighlight(raw: Record<string, unknown>): SportsEvent | null {
+  const id = String(raw.idEvent ?? "")
+  const title = String(raw.strEvent ?? "").trim()
+  if (!id || !title) return null
+  return {
+    id,
+    sport: String(raw.strSport ?? ""),
+    league: String(raw.strLeague ?? ""),
+    leagueBadge: null,
+    title,
+    home: null,
+    away: null,
+    startTs: null,
+    status: "",
+    homeScore: null,
+    awayScore: null,
     video: (raw.strVideo as string | null) || null,
   }
 }
@@ -245,12 +279,12 @@ function covers(cached: DayCache, wanted: string[]): boolean {
   return wanted.every((s) => cached.sports!.includes(s))
 }
 
-async function fetchJson(path: string): Promise<{ events: Record<string, unknown>[] | null } | null> {
+async function fetchJson<T = { events: Record<string, unknown>[] | null }>(path: string): Promise<T | null> {
   try {
     const res = await apiFetch(path)
     if (res.status === 429) throw new Error("429")
     if (!res.ok) throw new Error(`sports ${res.status}`)
-    return (await res.json()) as { events: Record<string, unknown>[] | null }
+    return (await res.json()) as T
   } catch {
     return null
   }
@@ -258,6 +292,10 @@ async function fetchJson(path: string): Promise<{ events: Record<string, unknown
 
 function parseList(body: { events: Record<string, unknown>[] | null } | null): SportsEvent[] {
   return (body?.events ?? []).map(parseEvent).filter((e): e is SportsEvent => e !== null)
+}
+
+function parseHighlights(body: { tvhighlights: Record<string, unknown>[] | null } | null): SportsEvent[] {
+  return (body?.tvhighlights ?? []).map(parseHighlight).filter((e): e is SportsEvent => e !== null)
 }
 
 /**
@@ -289,6 +327,7 @@ export function fetchDayPreview(day: string): Promise<SportsResult> {
       events: prev?.events ?? null,
       preview,
       sports: prev?.sports ?? null,
+      highlightsFetched: prev?.highlightsFetched ?? false,
     })
     return { events: preview, day, fromCache: false, failed }
   })()
@@ -305,10 +344,10 @@ export function fetchDayPreview(day: string): Promise<SportsResult> {
  */
 export function fetchDayEvents(day: string, force = false, sports: string[] = SPORT_FILTERS): Promise<SportsResult> {
   const cached = readCache().days[day]
-  if (!force && cached?.events && covers(cached, sports) && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+  if (!force && cached?.events && cached.highlightsFetched === true && covers(cached, sports) && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return Promise.resolve({ events: cached.events, day, fromCache: true, failed: false })
   }
-  if (!force && cached?.failed && Date.now() - cached.fetchedAt < RETRY_AFTER_429_MS) {
+  if (!force && cached?.failed && cached.highlightsFetched !== undefined && Date.now() - cached.fetchedAt < RETRY_AFTER_429_MS) {
     return Promise.resolve({ events: cached.events ?? cached.preview, day, fromCache: true, failed: true })
   }
   const key = `${day}|${sports.join(",")}`
@@ -316,17 +355,25 @@ export function fetchDayEvents(day: string, force = false, sports: string[] = SP
   if (existing) return existing
 
   const promise = (async (): Promise<SportsResult> => {
+    /* Start the highlight lookup alongside the schedule preview. */
+    const highlightPromise = fetchJson<{ tvhighlights: Record<string, unknown>[] | null }>(
+      `eventshighlights.php?d=${day}`,
+    )
     /* the unfiltered call surfaces sports outside the filter list (3 results) */
     const previewResult = await fetchDayPreview(day)
     const fresh = cached && !cached.failed && Date.now() - cached.fetchedAt < CACHE_TTL_MS
     const wanted = sports.filter((s) => !fresh || !covers(cached!, [s]))
-    const bodies = await Promise.all(
-      wanted.map((s) => fetchJson(`eventsday.php?d=${day}&s=${encodeURIComponent(s)}`)),
-    )
-    const anyOk = bodies.some((b) => b !== null) || !previewResult.failed
+    const [highlightBody, bodies] = await Promise.all([
+      highlightPromise,
+      Promise.all(
+        wanted.map((s) => fetchJson(`eventsday.php?d=${day}&s=${encodeURIComponent(s)}`)),
+      ),
+    ])
+    const anyOk = bodies.some((b) => b !== null) || !previewResult.failed || highlightBody !== null
     const events = mergeSportEvents([
       previewResult.events,
       ...(cached?.events ? [cached.events] : []),
+      parseHighlights(highlightBody),
       ...bodies.map(parseList),
     ])
     writeDay(day, {
@@ -337,6 +384,7 @@ export function fetchDayEvents(day: string, force = false, sports: string[] = SP
       sports: anyOk
         ? [...new Set([...(cached?.sports ?? []), ...wanted])]
         : (cached?.sports ?? null),
+      highlightsFetched: highlightBody !== null,
     })
     if (anyOk) track("sports_loaded", {})
     return { events, day, fromCache: false, failed: !anyOk }
